@@ -8,10 +8,18 @@ Practice reading English scripts aloud with local speech recognition, pronunciat
 2. Clone this repository or download and extract its ZIP.
 3. Double-click **Setup-SpeakLab.cmd**. The first run requires internet access for dependencies and about 500 MB of model weights. Allow extra space for the model cache and Python packages.
 4. Run **Start-SpeakLab.cmd**. Open http://127.0.0.1:8769 in Chrome or Edge. Keep the server window open during practice.
-5. Paste an English script (up to 300 words). Choose **Show devices** if prompted and allow microphone access. Pick an input device, then click **Start recording**. The active microphone name appears during recording and beside the replay.
-6. Click **Stop & score** within three minutes. Review highlighted words, listen to your take and record again. You can also import an audio file under 50 MB.
+5. Paste an English script or choose **Open .txt** for a UTF-8 text file up to 2 MB. Choose **Show devices** if prompted and allow microphone access. Pick an input device, then click **Start recording**.
+6. Click **Stop & score** to finish. Review highlighted words, listen to your take and record again. You can also import an audio file under 50 MB for the selected section (up to three minutes).
 
 Use the same browser profile for comparisons. The optional Listen feature needs an installed local English speech voice. Close the server window to stop SpeakLab. This is a local application. GitHub hosts only its source code.
+
+## Long scripts
+
+Paste the whole text, including scripts of 20,000 words. SpeakLab automatically divides it into sections of up to 230 words, preferring sentence breaks. Pick a section from the menu or use Previous and Next. Use **Edit full script** to change the original text. Applying changed text starts fresh progress.
+
+For hands-free reading, select **Keep recording across sections** before you start. When the yellow guide reaches the end, pause briefly as the recorder switches to the next section. Earlier sections are scored in the background. If recognition falls behind, tap the current word or press **Next section**. Recording stops after three minutes in any one section. Stop & score ends the session. Only the last segment is available for immediate replay.
+
+The browser stores one active long script, the current section and each section's latest score. The average weights scored sections by word count. Unscored sections are excluded. The last 100 individual reports are kept separately. Reopen in the same browser profile to resume. Clear history removes the saved script and reports.
 
 ## Live reading guide
 
