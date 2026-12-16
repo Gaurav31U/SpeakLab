@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.log
+*.onnx
+*.bin
+*.wav
+*.mp3
+*.webm
+*.m4a
+*.raw

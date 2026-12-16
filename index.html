@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpeakLab · Practice studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#18392f;font:16px/1.5 "Segoe UI",sans-serif}main,header{max-width:1110px;margin:auto;padding:0 28px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:84px;border-bottom:1px solid #d9dfd5}.logo{font-size:25px;letter-spacing:-1px;font-weight:750;display:flex;align-items:center;gap:10px}.logo svg{background:#155842;border-radius:12px;padding:7px}small,.muted,details{color:#587067;font-size:14px}h1{font:normal clamp(36px,5vw,57px)/1.12 Georgia;letter-spacing:-2px;margin:32px 0 7px}p{margin:5px 0 14px}h2{font-size:19px;margin:0;letter-spacing:-.4px}button,.file{font:600 14px "Segoe UI",sans-serif;border:1px solid #d6dfd6;border-radius:30px;background:white;color:#194c3b;cursor:pointer;padding:10px 16px}button:hover,.file:hover{filter:brightness(.94)}button:disabled{opacity:.5;cursor:default}.layout{display:grid;grid-template-columns:1.65fr 1fr;align-items:start;gap:22px;margin:26px 0 20px}.card{border:1px solid #dce2d8;border-radius:23px;background:white;padding:25px;box-shadow:0 4px 12px #14302004}.studio{padding:0;overflow:hidden}.pad{padding:23px 25px 16px}textarea{font:23px/1.52 Georgia;color:#18392f;resize:vertical;width:100%;height:178px;margin:15px 0 5px;padding:5px;border:none;background:transparent}textarea:focus{outline:2px solid #b8d5bc;border-radius:8px}.deck{background:#103d33;color:white;padding:20px 26px 24px}.deck small{color:#c6e3d4}.deck button{background:#245449;color:white;border-color:#497368}#record{background:#c8f98a;color:#153d2f;padding:14px 20px;border:0;font-size:16px;display:inline-flex;align-items:center;gap:10px}#record:before{content:"";width:13px;height:13px;border-radius:50%;background:#174435}#record.live{background:#ffb194}#record.live:before{border-radius:2px}canvas{width:100%;height:76px;display:block;margin:4px 0 12px}time{font:16px Consolas}audio{width:100%;height:40px;margin-top:15px}#status{color:#fff2cc;margin:10px 0 0}#status:empty{display:none}.ring{width:138px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#278261 var(--score,0%),#eef2eb 0);margin:20px auto 10px}.ring div{width:116px;aspect-ratio:1;background:white;border-radius:50%;display:grid;place-content:center;text-align:center}.ring b{font:46px/1 Georgia}.center{text-align:center}.metric{margin:15px 0}.track{height:7px;background:#edf2eb;border-radius:8px;margin-top:7px}.track div{background:#3d8968;height:100%;border-radius:8px}.hint{background:#eff6e7;padding:14px 16px;border-radius:14px;font-size:14px;margin-top:18px}.hint p:last-child{margin:0}#review{margin-bottom:20px}#marked{line-height:2.1;margin:14px 0}#marked button{border:0;padding:3px 5px;font-size:17px;border-radius:5px;font-weight:400}.miss{background:#ffdfd1;color:#803619}.weak{background:#fff1b9;color:#6e5311}.history{margin:20px 0}.entry{border-top:1px solid #e5eae1;margin-top:12px;padding-top:12px;display:flex;align-items:center;gap:14px}.entry span{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.entry strong{font-size:21px}.entry button{padding:7px 13px}summary{cursor:pointer;font-weight:600}details{margin:20px 4px 48px}#delta{font-weight:600;color:#27644b}button:focus-visible{outline:3px solid orange} [hidden]{display:none!important}
+@media(max-width:800px){.layout{grid-template-columns:1fr}main,header{padding:0 14px}.pad,.deck,.card:not(.studio){padding:18px}.row,nav{flex-wrap:wrap}header small{max-width:140px;text-align:right}textarea{font-size:21px}#record{padding:13px}.entry{gap:8px}.entry small{font-size:12px}}
+
+.layout>*{min-width:0}
+.inputRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}
+#mic{flex:1;min-width:120px;max-width:100%;border:1px solid #609281;border-radius:10px;padding:9px;background:#245449;color:white;font:inherit;text-overflow:ellipsis}
+#mic:disabled{opacity:.85}
+#enable{padding:9px 12px}
+#source{display:block;overflow-wrap:anywhere;margin-top:5px}
+</style></head>
+<body><header><div class="logo"><svg width="39" height="39" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11v5M8 6v14M13 2v22M18 8v11M23 11v4" stroke="#c8f98a" stroke-width="3" stroke-linecap="round"/></svg>SpeakLab</div><small>English practice · On this device</small></header>
+<main><h1>Find your speaking rhythm.</h1><p class="muted">Read your script aloud, review your delivery, then try another take.</p>
+<div class="layout"><section class="card studio"><div class="pad"><div class="row"><h2><label for="script">Your script</label></h2><nav><button id="clear">Clear</button><button id="listen">▷ Listen</button></nav></div>
+<textarea id="script" placeholder="Paste or type your English script here…" maxlength="4000">Take a deep breath before you begin. Speak clearly and give each idea a moment to land.</textarea>
+<div class="row"><small id="count"></small><small>Up to 3 minutes</small></div></div>
+<div class="deck">
+<div class="inputRow"><label for="mic">Input device</label>
+<select id="mic"><option value="">System default</option></select>
+<button id="enable">Show devices</button></div>
+<div class="row"><small id="state">Ready to record</small><time id="timer">00:00</time></div><canvas id="wave" width="1100" height="152"></canvas><div class="row"><button id="record">Start recording</button><button id="upload">Import audio</button><input type="file" id="file" accept="audio/*" hidden></div><audio id="player" controls hidden></audio><small id="source" aria-live="polite"></small><p id="status" role="status"></p></div></section>
+<aside class="card"><div class="row"><h2>Coach report</h2><small id="take">No takes yet</small></div><div class="ring" id="ring"><div><b id="total">–</b><small>out of 100</small></div></div><div class="center" id="delta">Your first take sets the baseline</div><div id="metrics"></div><div class="hint" id="tips">Read at a comfortable pace. Keep the microphone at a steady distance.</div></aside></div>
+<section id="review" class="card" hidden><h2>Word review</h2><p class="muted">Select a word to hear it. <span class="miss">Peach</span> means missed or heard differently. <span class="weak">Yellow</span> suggests a sound to review.</p><div id="marked"></div><b>What the coach heard</b><p id="heard"></p><p id="stats" class="muted"></p></section>
+<section class="card history"><div class="row"><h2>Practice history</h2><button id="erase">Clear history</button></div><div id="entries"></div></section>
+<details><summary>How scores and privacy work</summary>
+<p>Script match measures word edits. Pronunciation estimates sound similarity against the first US English dictionary pronunciation. Missed words and extra sounds also affect it. Names, connected speech, accents and recognition errors can lower scores. Review flags are suggestions. Spell out numbers for best results.</p>
+<p>Voice delivery combines pace (60%) and recording level (40%). The practice target is 105–165 words per minute, with deductions for pauses over 1.2 seconds and very quiet or distorted audio. Under six heard words, only level is scored. Microphone settings affect this measure. Pitch range shows the middle 80% of estimated voiced pitches when enough speech is available. It is for feedback only.</p>
+<p>Overall score = 50% script match + 30% pronunciation + 20% delivery weighted by script match. If pronunciation is unavailable, script match replaces it. These are practice estimates.</p>
+<p>Audio is analyzed on this PC and kept in memory for replay until replaced or reloaded. This browser saves the last 100 scripts, transcripts and reports on this device. Clear history to remove them. Listen uses a local English system voice when available.</p></details></main>
+<script>
+const $=id=>document.getElementById(id), script=$('script'), rec=$('record'), player=$('player'), synth=window.speechSynthesis
+let historyList=JSON.parse(localStorage.getItem('speaklab1')||'[]'), recorder, ctx, stream, analyser, start, busy=false
+const key=s=>s.toLowerCase().replace(/’/g,"'").match(/[a-z0-9]+(?:'[a-z]+)*/g)?.join(' ')||''
+function el(tag,txt,cls){let e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e}
+function say(text){
+ synth?.cancel()
+ let voice=synth?.getVoices().find(v=>v.localService&&/^en[-_]/i.test(v.lang))
+ if(!voice){$('status').textContent='No local English voice available. Check Windows speech settings.';return}
+ player.pause();let u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.85;synth.speak(u)
+}
+synth?.getVoices()
+$('listen').onclick=()=>synth?.speaking?synth.cancel():say(script.value)
+$('clear').onclick=()=>{script.value='';change();script.focus()}
+function show(r){
+ let list=historyList.filter(t=>key(t.script)===key(script.value)),i=r?list.indexOf(r):-1,prev=list[i+1]
+ $('total').textContent=r?.total??'–';$('ring').style.setProperty('--score',(r?.total||0)+'%')
+ $('take').textContent=r?'Take '+(list.length-i):'No takes yet'
+ const diff=n=>(n>0?'+':'')+n
+ $('delta').textContent=prev&&r?diff(r.total-prev.total)+' vs previous • Best '+Math.max(...list.map(t=>t.total)):r?'First take for this script':'Your first take sets the baseline'
+ $('metrics').replaceChildren()
+ for(let [id,label] of [['match','Script match'],['phone','Pronunciation'],['voice','Voice delivery']]){
+ let m=el('div','','metric'),row=el('div','','row'),track=el('div','','track'),bar=el('div','')
+ row.append(el('span',label),el('b',(r?.[id]??'–')+(prev?.[id]!=null&&r?.[id]!=null?'  ('+diff(r[id]-prev[id])+')':'')))
+ bar.style.width=(r?.[id]||0)+'%';track.append(bar);m.append(row,track);$('metrics').append(m)}
+ $('review').hidden=!r
+ $('tips').replaceChildren(...(r?.tips||['Read at a comfortable pace. Keep the microphone at a steady distance.']).map(t=>el('p',t)))
+ if(!r)return
+ $('marked').replaceChildren(...r.words.map((w,i)=>{let b=el('button',w,r.missing.includes(i)?'miss':r.weak.includes(i)?'weak':'');b.onclick=()=>say(w);return b}))
+ $('heard').textContent=r.transcript
+ $('stats').textContent=(r.pace==null?'Too short to score pace':r.wpm+' words/min • Pace '+r.pace+'/100')+' • Level '+r.volume+'/100 ('+r.level+' dBFS) • Long pauses '+r.pauses+' • Dictionary coverage '+r.known+'/'+r.words.length
+}
+function resetAudio(){$('source').textContent='';player.pause();URL.revokeObjectURL(player.src);player.removeAttribute('src');player.hidden=true}
+function change(r){synth?.cancel();resetAudio();$('status').textContent='';let n=key(script.value).split(' ').filter(Boolean).length;$('count').textContent=n+' words · ~'+Math.ceil(n*60/135)+' sec';rec.disabled=$('upload').disabled=!n||n>300;show(r||historyList.find(t=>key(t.script)===key(script.value)))}
+script.oninput=()=>change()
+function historyView(){
+ $('entries').replaceChildren();$('erase').hidden=!historyList.length
+ if(!historyList.length)$('entries').append(el('p','Your saved takes and scores will appear here.','muted'))
+ for(let r of historyList){let entry=el('div','','entry'),b=el('button','Review'),s=el('span',r.script);s.append(el('br',''),el('small',new Date(r.date).toLocaleString()));entry.append(el('strong',r.total),s,b);b.onclick=()=>{script.value=r.script;change(r);window.scrollTo(0,0)};$('entries').append(entry)}
+}
+$('erase').onclick=()=>{if(confirm('Delete all saved scripts and reports in this browser?')){historyList=[];localStorage.removeItem('speaklab1');change();historyView()}}
+const mic=$('mic'), media=navigator.mediaDevices
+let revision=0
+async function refreshDevices(){
+ const current=++revision
+ if(!media?.enumerateDevices)return
+ try{
+  const inputs=(await media.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.label)
+  if(current!==revision)return
+  const selected=mic.value
+  const system=inputs.find(d=>d.deviceId==='default')
+  mic.replaceChildren(new Option(system?.label||'System default',''))
+  for(const d of inputs)if(d!==system)mic.add(new Option(d.label,d.deviceId))
+  $('enable').hidden=inputs.length>0
+  if(selected&&inputs.some(d=>d.deviceId===selected))mic.value=selected
+  else if(selected&&!busy)$('status').textContent='Input disconnected. Using the system default.'
+ }catch{$('enable').hidden=false}
+}
+media?.addEventListener('devicechange',refreshDevices)
+refreshDevices()
+$('enable').onclick=async()=>{
+ let temporary
+ $('enable').disabled=true
+ try{
+  temporary=await media.getUserMedia({audio:true})
+  await refreshDevices()
+  $('status').textContent='Choose a microphone, then start recording.'
+ }catch{$('status').textContent='Allow microphone access to show device names.'}
+ finally{temporary?.getTracks().forEach(t=>t.stop());$('enable').disabled=busy}
+}
+function lock(on){busy=on;mic.disabled=on;script.readOnly=on;for(let b of document.querySelectorAll('button'))b.disabled=on;player.controls=!on}
+function draw(){
+ let g=$('wave').getContext('2d'),data=new Uint8Array(256)
+ analyser?.getByteTimeDomainData(data);g.clearRect(0,0,1100,152)
+ for(let i=0;i<110;i++){let a=analyser?Math.abs(data[i*2]-128)*2:Math.abs(Math.sin(i*.31)*Math.cos(i*.074))*Math.sin(i*Math.PI/110)*.48
+ let h=Math.min(74,3+(analyser?a:100*a));g.fillStyle=analyser?'#c8f98a':'#68af8e';g.fillRect(i*10,76-h,5,h*2)}
+ if(analyser){let t=Math.floor((performance.now()-start)/1000);$('timer').textContent=new Date(t*1000).toISOString().slice(14,19);requestAnimationFrame(draw)}
+}
+function end(){stream?.getTracks().forEach(t=>t.stop());stream=null;analyser=null;ctx?.close();ctx=null;rec.className='';rec.textContent='Start recording';$('state').textContent='Ready to record';lock(false);draw()}
+async function analyze(blob,device){
+
+ lock(true);resetAudio();$('source').textContent=device?'Recorded with '+device:'Imported audio';player.src=URL.createObjectURL(blob);player.hidden=false;$('state').textContent='Analyzing your take…';$('status').textContent=''
+ try{
+ if(blob.size>50000000)throw Error('Choose a file under 50 MB.')
+ const ac=new OfflineAudioContext(1,1,16000),audio=await ac.decodeAudioData(await blob.arrayBuffer())
+ if(audio.duration>181)throw Error('Choose up to three minutes of speech.')
+ let mono=new Float32Array(audio.length)
+ for(let c=0;c<audio.numberOfChannels;c++){let ch=audio.getChannelData(c);for(let i=0;i<mono.length;i++)mono[i]+=ch[i]/audio.numberOfChannels}
+ let resp=await fetch('/grade',{method:'POST',body:new Blob([script.value,'\0',mono])}),r=await resp.json()
+ if(!resp.ok)throw Error(r.error||'Could not analyze audio.')
+ r.script=script.value;r.date=Date.now();historyList.unshift(r);historyList.length=Math.min(100,historyList.length);historyView();show(r)
+ $('status').textContent='Take scored · '+r.total+'/100'
+ try{localStorage.setItem('speaklab1',JSON.stringify(historyList))}catch{$('status').textContent+=' · Browser storage full. History is temporary.'}
+ }catch(e){$('status').textContent='No new score. '+e.message}finally{end()}
+}
+rec.onclick=async()=>{
+ if(recorder?.state==='recording'){rec.disabled=true;recorder.stop();return}
+ if(busy)return
+ lock(true);synth?.cancel();player.pause();$('state').textContent='Waiting for microphone…';$('status').textContent=''
+ try{
+ stream=await media.getUserMedia({audio:mic.value?{deviceId:{exact:mic.value}}:true})
+ const track=stream.getAudioTracks()[0]
+ const device=track.label||mic.selectedOptions[0].text
+ $('source').textContent='Recording from '+device
+ refreshDevices()
+ ctx=new AudioContext();await ctx.resume();analyser=ctx.createAnalyser();analyser.fftSize=256;ctx.createMediaStreamSource(stream).connect(analyser)
+ let chunks=[],m=new MediaRecorder(stream);recorder=m;m.ondataavailable=e=>chunks.push(e.data)
+ m.onstop=()=>{clearTimeout(timeout);end();analyze(new Blob(chunks,{type:m.mimeType}),device)}
+ m.start();const timeout=setTimeout(()=>{if(m.state==='recording')m.stop()},180000)
+ start=performance.now();rec.textContent='Stop & score';rec.className='live';rec.disabled=false;$('state').textContent='Recording';draw()
+ }catch(e){end();$('source').textContent='';refreshDevices();$('status').textContent='Microphone unavailable. Allow access or import an audio file.'}
+}
+$('upload').onclick=()=>$('file').click()
+$('file').onchange=e=>{let f=e.target.files[0];if(f){synth?.cancel();analyze(f)}e.target.value=''}
+if(historyList.length)script.value=historyList[0].script
+change();historyView();draw()
+</script></body></html>
