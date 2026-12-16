@@ -13,6 +13,12 @@ Practice reading English scripts aloud with local speech recognition, pronunciat
 
 Use the same browser profile for comparisons. The optional Listen feature needs an installed local English speech voice. Close the server window to stop SpeakLab. This is a local application. GitHub hosts only its source code.
 
+## Live reading guide
+
+Start recording to highlight the next word in yellow. The script scrolls as you speak. Tap a word to resume from that point if you repeat a line or the highlight gets out of sync. Final scoring uses the full recording independently.
+
+Setup installs [Vosk small English US 0.15](https://alphacephei.com/vosk/models) for live tracking. Existing users should rerun Setup-SpeakLab.cmd and restart the server. Audio streams only to the local server. If live recognition is unavailable, tap the words manually. Short recognition delays and jumps are possible, especially with names or skipped phrases.
+
 ## Runtime
 
 The Python 3.12 environment is in %LOCALAPPDATA%\SpeakLab\venv. Package versions are listed in requirements.txt. The local server expects these models before launch.

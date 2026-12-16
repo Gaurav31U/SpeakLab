@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from functools import cache
 import cmudict
 import listening
+import guide
 import numpy as np
 import onnxruntime as ort
 from rapidfuzz.distance import Levenshtein as lev
@@ -158,13 +159,17 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(Path(__file__).with_name("index.html").read_bytes())
 
     def do_POST(self):
-        if self.path!="/grade" or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
+        if self.path not in ("/grade","/follow") or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
             return self.reply({},403)
         try:
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<12000000:
                 raise ValueError("Recording is too large.")
             script,raw=self.rfile.read(size).split(b"\0",1)
+            if self.path == "/follow":
+                if size > 256000:
+                    raise ValueError("Guide chunk too large")
+                return self.reply(guide.follow(self.headers.get("X-Take",""),script.decode(),raw,tokens))
             with LOCK:
                 result=grade(script.decode(),np.frombuffer(raw,dtype="<f4"))
             self.reply(result)
@@ -175,16 +180,29 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             self.reply(dict(error="Analysis failed. Check the server window and retry."),500)
 
+class LocalServer(ThreadingHTTPServer):
+    # Windows allows two SO_REUSEADDR listeners to split requests across versions.
+    allow_reuse_address = False
+
+    def server_bind(self):
+        import socket
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 if __name__=="__main__":
     import sys
     try:
-        server=ThreadingHTTPServer(("127.0.0.1",8769),Handler)
+        server=LocalServer(("127.0.0.1",8769),Handler)
     except OSError:
         import urllib.request
         if b"<title>SpeakLab" in urllib.request.urlopen(URL,timeout=2).read(1024):
             webbrowser.open(URL)
             sys.exit()
         raise
+    if (guide.ROOT / guide.NAME / "am/final.mdl").exists():
+        threading.Thread(target=guide.model, daemon=True).start()
     print("SpeakLab is running at",URL,"  Close this window to stop.")
     if "--quiet" not in sys.argv:
         webbrowser.open(URL)

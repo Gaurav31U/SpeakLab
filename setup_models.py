@@ -6,6 +6,7 @@ import shutil
 from huggingface_hub import hf_hub_download
 from server import models
 import listening
+import guide
 
 ROOT = Path(os.environ["LOCALAPPDATA"]) / "SpeakLab"
 SHA = "1e03fc69aa5be1f365a94ffa17c060feafdadb626b8a662b7ba6b36cb9f0577e"
@@ -37,4 +38,5 @@ if __name__ == "__main__":
         download_model("base.en")
     models()
     listening.install()
-    print("All three speech models loaded successfully.")
+    guide.install()
+    print("All four speech models loaded successfully.")

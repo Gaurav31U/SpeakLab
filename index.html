@@ -24,10 +24,17 @@ dialog label{display:block;margin:12px 0}
 dialog select,dialog textarea{display:block;width:100%;border:1px solid #bccbbc;padding:9px;border-radius:10px;font:inherit;margin:5px 0}
 dialog textarea{height:76px}
 #opinions p{overflow-wrap:anywhere}
+
+#prompt{white-space:pre-wrap;overflow:auto;height:200px;margin:14px 0 9px;font:25px/1.75 Georgia;padding:4px 8px;overflow-wrap:anywhere}
+#prompt button{display:inline;font:inherit;padding:0;border:0;border-radius:5px;background:none;color:inherit}
+#prompt .read{color:#668073}
+#prompt [aria-current=true]{color:#112f27;background:#ffe078;box-shadow:0 0 0 3px #ffe078}
+#cue{font-weight:600;color:#155842;display:block;margin-bottom:6px}
 </style></head>
 <body><header><div class="logo"><svg width="39" height="39" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11v5M8 6v14M13 2v22M18 8v11M23 11v4" stroke="#c8f98a" stroke-width="3" stroke-linecap="round"/></svg>SpeakLab</div><small>English practice · On this device</small></header>
 <main><h1>Find your speaking rhythm.</h1><p class="muted">Read your script aloud, review your delivery, then try another take.</p>
 <div class="layout"><section class="card studio"><div class="pad"><div class="row"><h2><label for="script">Your script</label></h2><nav><button id="clear">Clear</button><button id="listen">▷ Listen</button></nav></div>
+<div id="prompt" hidden aria-label="Reading guide"></div><small id="cue" hidden></small>
 <textarea id="script" placeholder="Paste or type your English script here…" maxlength="4000">Take a deep breath before you begin. Speak clearly and give each idea a moment to land.</textarea>
 <div class="row"><small id="count"></small><small>Up to 3 minutes</small></div></div>
 <div class="deck">
@@ -182,6 +189,111 @@ $('enable').onclick=async()=>{
  finally{temporary?.getTracks().forEach(t=>t.stop());$('enable').disabled=busy}
 }
 function lock(on){busy=on;mic.disabled=on;script.readOnly=on;for(let b of document.querySelectorAll('button'))b.disabled=on;player.controls=!on}
+// Downsample microphone input to 16 kHz mono. Output stays silent.
+const processorCode=`
+class CueAudio extends AudioWorkletProcessor {
+ constructor(){super();this.buf=new Int16Array(2560);this.index=this.phase=this.sum=this.n=0}
+ process(inputs){
+  const channel=inputs[0]?.[0]
+  if(!channel)return true
+  for(const sample of channel){
+   this.sum+=sample;this.n++;this.phase+=16000
+   if(this.phase>=sampleRate){
+    this.phase-=sampleRate
+    this.buf[this.index++]=Math.max(-32768,Math.min(32767,this.sum*32767/this.n))
+    this.sum=this.n=0
+    if(this.index===this.buf.length){this.port.postMessage(this.buf);this.index=0}
+   }
+  }
+  return true
+ }
+}
+registerProcessor('cue-audio',CueAudio)`
+let live=null
+function highlight(g,n){
+ if(g!==live)return
+ g.cursor=n
+ g.buttons.forEach((button,i)=>{
+  button.classList.toggle('read',i<n)
+  if(i===n)button.setAttribute('aria-current','true')
+  else button.removeAttribute('aria-current')
+ })
+ const word=g.buttons[n],box=$('prompt')
+ $('cue').textContent=word?(g.manual?'Tap each word to advance':'Read the yellow word · Tap any word to resume there')+' · '+(n+1)+' / '+g.buttons.length:'End of script · Stop & score when ready'
+ if(word){
+  const y=word.getBoundingClientRect().top-box.getBoundingClientRect().top
+  if(y<0||y>box.clientHeight-55)box.scrollTop+=y-box.clientHeight*.35
+ }
+}
+function sendCue(g,chunks){
+ return fetch('/follow',{method:'POST',headers:{'X-Take':g.id},body:new Blob([g.text,'\0',...chunks])})
+}
+function release(g){
+ if(g.sent)sendCue(g,[]).catch(()=>{})
+}
+function reposition(g,index){
+ clearTimeout(g.step);g.target=index
+ release(g)
+ g.id=crypto.randomUUID();g.sent=false;g.queue=[];g.base=index
+ g.text=script.value.slice(g.starts[index])
+ highlight(g,index)
+}
+function advanceCue(g){
+ if(g!==live||g.cursor>=g.target)return
+ highlight(g,g.cursor+1)
+ if(g.cursor<g.target)g.step=setTimeout(()=>advanceCue(g),95)
+}
+async function flushGuide(g){
+ if(g!==live||g.pending||!g.queue.length||g.manual)return
+ const id=g.id
+ g.sent=g.pending=true
+ try{
+  const response=await sendCue(g,g.queue.splice(0))
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(g===live&&g.id===id&&Number.isInteger(data.next)&&g.base+data.next>g.target){
+   const advancing=g.cursor<g.target
+   g.target=Math.min(g.buttons.length,g.base+data.next)
+   if(!advancing)advanceCue(g)
+  }
+ }catch{
+  if(g===live&&g.id===id){g.manual=true;highlight(g,g.cursor)}
+ }finally{g.pending=false;if(g.id!==id||live!==g)sendCue({id,text:''},[]).catch(()=>{});flushGuide(g)}
+}
+async function startGuide(input){
+ const box=$('prompt')
+ const g=live={queue:[],buttons:[],starts:[],base:0,cursor:0,target:0,text:script.value,id:crypto.randomUUID()}
+ box.replaceChildren()
+ let end=0
+ for(const match of script.value.matchAll(/[a-z0-9]+(?:['’][a-z]+)*/gi)){
+  const button=el('button',match[0]),i=g.buttons.length
+  button.onclick=()=>reposition(g,i)
+  g.starts.push(match.index);g.buttons.push(button)
+  box.append(script.value.slice(end,match.index),button)
+  end=match.index+match[0].length
+ }
+ box.append(script.value.slice(end));script.hidden=true;box.hidden=$('cue').hidden=false
+ box.scrollTop=0;highlight(g,0)
+ const url=URL.createObjectURL(new Blob([processorCode],{type:'text/javascript'}))
+ try{
+  await ctx.audioWorklet.addModule(url)
+  if(live!==g)return
+  g.node=new AudioWorkletNode(ctx,'cue-audio')
+  g.node.port.onmessage=e=>{
+   if(g!==live||g.manual||g.cursor===g.buttons.length||g.queue.length>=30)return
+   g.queue.push(e.data);flushGuide(g)
+  }
+  input.connect(g.node);g.node.connect(ctx.destination)
+ }catch{g.manual=true;highlight(g,0)}
+ finally{URL.revokeObjectURL(url)}
+}
+function stopGuide(){
+ const g=live
+ if(!g)return
+ live=null;clearTimeout(g.step);g.node?.disconnect();release(g)
+ $('prompt').replaceChildren();$('prompt').hidden=$('cue').hidden=true;script.hidden=false
+}
+
 function draw(){
  let g=$('wave').getContext('2d'),data=new Uint8Array(256)
  analyser?.getByteTimeDomainData(data);g.clearRect(0,0,1100,152)
@@ -189,7 +301,7 @@ function draw(){
  let h=Math.min(74,3+(analyser?a:100*a));g.fillStyle=analyser?'#c8f98a':'#68af8e';g.fillRect(i*10,76-h,5,h*2)}
  if(analyser){let t=Math.floor((performance.now()-start)/1000);$('timer').textContent=new Date(t*1000).toISOString().slice(14,19);requestAnimationFrame(draw)}
 }
-function end(){stream?.getTracks().forEach(t=>t.stop());stream=null;analyser=null;ctx?.close();ctx=null;rec.className='';rec.textContent='Start recording';$('state').textContent='Ready to record';lock(false);draw()}
+function end(){stopGuide();stream?.getTracks().forEach(t=>t.stop());stream=null;analyser=null;ctx?.close();ctx=null;rec.className='';rec.textContent='Start recording';$('state').textContent='Ready to record';lock(false);draw()}
 async function analyze(blob,device){
 
  lock(true);resetAudio();$('source').textContent=device?'Recorded with '+device:'Imported audio';player.src=URL.createObjectURL(blob);player.hidden=false;$('state').textContent='Analyzing your take…';$('status').textContent=''
@@ -216,10 +328,10 @@ rec.onclick=async()=>{
  const device=track.label||mic.selectedOptions[0].text
  $('source').textContent='Recording from '+device
  refreshDevices()
- ctx=new AudioContext();await ctx.resume();analyser=ctx.createAnalyser();analyser.fftSize=256;ctx.createMediaStreamSource(stream).connect(analyser)
+ ctx=new AudioContext();await ctx.resume();analyser=ctx.createAnalyser();analyser.fftSize=256;const input=ctx.createMediaStreamSource(stream);input.connect(analyser)
  let chunks=[],m=new MediaRecorder(stream);recorder=m;m.ondataavailable=e=>chunks.push(e.data)
  m.onstop=()=>{clearTimeout(timeout);end();analyze(new Blob(chunks,{type:m.mimeType}),device)}
- m.start();const timeout=setTimeout(()=>{if(m.state==='recording')m.stop()},180000)
+ m.start();startGuide(input);const timeout=setTimeout(()=>{if(m.state==='recording')m.stop()},180000)
  start=performance.now();rec.textContent='Stop & score';rec.className='live';rec.disabled=false;$('state').textContent='Recording';draw()
  }catch(e){end();$('source').textContent='';refreshDevices();$('status').textContent='Microphone unavailable. Allow access or import an audio file.'}
 }
