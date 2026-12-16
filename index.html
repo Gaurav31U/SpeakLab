@@ -36,6 +36,16 @@ dialog textarea{height:76px}
 #parts label{font-size:14px}
 #storage{color:#923319}
 #script:read-only{background:#fbfcfa}
+#train,#wordRecord{background:#155842;color:white}
+#targetWord{font:36px Georgia;margin-top:16px;overflow-wrap:anywhere}
+#sounds{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px}
+#sounds>*{padding:5px 8px;background:#edf4e8;border-radius:7px}
+#sounds .weak{background:#ffe078}
+.drillRow{margin:16px 0 5px}
+#drill{max-height:90vh}
+#wordRecord{width:100%;padding:13px;font-size:16px}
+#wordHistory{margin:12px 0}
+#phrase{overflow-wrap:anywhere}
 </style></head>
 <body><header><div class="logo"><svg width="39" height="39" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11v5M8 6v14M13 2v22M18 8v11M23 11v4" stroke="#c8f98a" stroke-width="3" stroke-linecap="round"/></svg>SpeakLab</div><small>English practice · On this device</small></header>
 <main><h1>Find your speaking rhythm.</h1><p class="muted">Read your script aloud, review your delivery, then try another take.</p>
@@ -73,23 +83,37 @@ dialog textarea{height:76px}
 <label>What stood out? (optional)<textarea name="note" maxlength="240" placeholder="One thing you liked or would change"></textarea></label>
 <div class="row"><button type="button" id="cancel">Cancel</button><button id="saveGuest" disabled>Save feedback</button></div>
 </form></dialog>
-<section id="review" class="card" hidden><h2>Word review</h2><p class="muted">Select a word to hear it. <span class="miss">Peach</span> means missed or heard differently. <span class="weak">Yellow</span> suggests a sound to review.</p><div id="marked"></div><b>What the coach heard</b><p id="heard"></p><p id="stats" class="muted"></p></section>
+<dialog id="drill" aria-labelledby="targetWord">
+<div class="row"><small id="drillIndex"></small><button id="closeDrill">Close</button></div>
+<select id="wordPicker" aria-label="Choose a flagged word"></select>
+<h2 id="targetWord"></h2>
+<p id="reason" class="muted"></p>
+<div id="sounds"></div><small id="soundHelp">Sound guide · Bold marks the stressed vowel. Yellow suggests a sound to review.</small>
+<div class="row drillRow"><button id="hearWord">Listen</button><button id="slowWord">Slow</button><button id="hearPhrase">In a phrase</button></div>
+<p id="phrase"></p>
+<button id="wordRecord">Record word</button>
+<audio id="wordPlayer" controls hidden></audio>
+<div class="hint" aria-live="polite"><b id="wordResult"></b><p id="wordTip"></p></div>
+<p id="wordHistory" class="muted"></p>
+<div class="row"><button id="prevWord">Previous</button><button id="nextWord">Next word</button></div>
+</dialog>
+<section id="review" class="card" hidden><div class="row"><h2>Word review</h2><button id="train" hidden>Practice flagged words</button></div><p class="muted">Select a word to hear it. <span class="miss">Peach</span> means missed or heard differently. <span class="weak">Yellow</span> suggests a sound to review.</p><div id="marked"></div><b>What the coach heard</b><p id="heard"></p><p id="stats" class="muted"></p></section>
 <section class="card history"><div class="row"><h2>Practice history</h2><button id="erase">Clear history</button></div><div id="entries"></div></section>
 <details><summary>How scores and privacy work</summary>
 <p>Script match measures word edits. Pronunciation estimates sound similarity against the first US English dictionary pronunciation. Missed words and extra sounds also affect it. Names, connected speech, accents and recognition errors can lower scores. Review flags are suggestions. Spell out numbers for best results.</p>
 <p>Voice delivery combines pace (60%) and recording level (40%). The practice target is 105–165 words per minute, with deductions for pauses over 1.2 seconds and very quiet or distorted audio. Under six heard words, only level is scored. Microphone settings affect this measure. Pitch range shows the middle 80% of estimated voiced pitches when enough speech is available. It is for feedback only.</p>
 <p>Overall score = 50% script match + 30% pronunciation + 20% delivery weighted by script match. If pronunciation is unavailable, script match replaces it. These are practice estimates.</p>
-<p>The active long script, its current section and latest scores are stored in this browser. Averages weight each scored section by word count. Clear history also removes this saved script. Audio is analyzed on this PC and kept in memory for replay until replaced or reloaded. This browser saves the last 100 scripts, transcripts, listener feedback and reports on this device. Clear history to remove them. Listen uses a local English system voice when available.</p></details></main>
+<p>The active long script, its current section and latest scores are stored in this browser. Averages weight each scored section by word count. Word practice stores up to 30 scores per word for the last 1,000 practiced words. The closest dictionary pronunciation is used for each isolated word. Short recordings can be misheard. Clear history also removes word scores and this saved script. Audio is analyzed on this PC and kept in memory for replay until replaced or reloaded. This browser saves the last 100 scripts, transcripts, listener feedback and reports on this device. Clear history to remove them. Listen uses a local English system voice when available.</p></details></main>
 <script>
 const $=id=>document.getElementById(id), script=$('script'), rec=$('record'), player=$('player'), synth=window.speechSynthesis
 let historyList=JSON.parse(localStorage.getItem('speaklab1')||'[]'), recorder, ctx, stream, analyser, start, busy=false
 const key=s=>s.toLowerCase().replace(/’/g,"'").match(/[a-z0-9]+(?:'[a-z]+)*/g)?.join(' ')||''
 function el(tag,txt,cls){let e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e}
-function say(text){
+function say(text,rate=.85,message=$('status')){
  synth?.cancel()
  let voice=synth?.getVoices().find(v=>v.localService&&/^en[-_]/i.test(v.lang))
- if(!voice){$('status').textContent='No local English voice available. Check Windows speech settings.';return}
- player.pause();let u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.85;synth.speak(u)
+ if(!voice){message.textContent='No local English voice available. Check Windows speech settings.';return}
+ player.pause();let u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=rate;synth.speak(u)
 }
 synth?.getVoices()
 $('listen').onclick=()=>synth?.speaking?synth.cancel():say(script.value)
@@ -147,7 +171,129 @@ $('feedback').onsubmit=e=>{
  try{localStorage.setItem('speaklab1',JSON.stringify(historyList))}catch{$('status').textContent='Feedback is temporary because browser storage is full.'}
  $('panel').close();show(r)
 }
+const drill=$('drill'),wordPlayer=$('wordPlayer'),wordButton=$('wordRecord')
+const wordKey='speaklab-word-scores-v1'
+let wordScores=new Map(JSON.parse(localStorage.getItem(wordKey)||'[]'))
+let queue=[],pointer=0,wordMic=null,wordBusy=false,wordTimer
+const soundNames={AA:'ah',AE:'a (cat)',AH:'uh',AO:'aw',AW:'ow',AY:'eye',EH:'e (bed)',ER:'er',EY:'ay',IH:'i (sit)',IY:'ee',OW:'oh',OY:'oy',UH:'oo (book)',UW:'oo (food)',HH:'h',JH:'j',DH:'th (this)',TH:'th (thin)',ZH:'zh'}
+function buildQueue(r){
+ queue=[]
+ const seen=new Set()
+ if(r){
+  for(const i of [...r.weak.filter(i=>!r.missing.includes(i)),...r.missing]){
+   const word=r.words[i]
+   if(!word||seen.has(word))continue
+   seen.add(word);queue.push({word,i,miss:r.missing.includes(i)})
+  }
+ }
+ $('train').hidden=!queue.length
+ $('train').textContent='Practice flagged words ('+queue.length+')'
+}
+function clearReplay(){
+ wordPlayer.pause();URL.revokeObjectURL(wordPlayer.src);wordPlayer.removeAttribute('src');wordPlayer.hidden=true
+}
+function setWordBusy(on){
+ wordBusy=on
+ $('wordPicker').disabled=on
+ for(const b of drill.querySelectorAll('button'))b.disabled=on
+ $('prevWord').disabled=on||pointer===0
+ wordPlayer.controls=!on
+}
+function wordStats(){
+ const history=wordScores.get(queue[pointer].word)||[]
+ $('wordHistory').textContent=history.length?'Last '+history.at(-1)+'/100 · Best '+Math.max(...history)+'/100 · '+history.length+' recent attempts':'Word practice is separate from your reading score.'
+}
+async function assessWord(audio){
+ const word=queue[pointer].word
+ const response=await fetch('/practice',{method:'POST',body:new Blob([word,'\0',audio])})
+ const data=await response.json()
+ if(!response.ok)throw Error(data.error||'Unable to check this word.')
+ $('sounds').replaceChildren(...data.phones.map((p,i)=>{
+  const code=p.replace(/[012]/g,'')
+  const chip=el(p.endsWith('1')?'strong':'span',p==='AH0'?'uh':soundNames[code]||code.toLowerCase(),i===data.focus?'weak':'')
+  return chip
+ }))
+ $('soundHelp').hidden=!data.phones.length
+ $('wordTip').textContent=data.tip
+ if(data.score!=null){
+  const history=wordScores.get(word)||[],diff=data.score-history.at(-1)
+  $('wordResult').textContent='Sound match '+data.score+'/100'+(history.length?' · '+(diff>0?'+':'')+diff+' vs previous':'')
+  wordScores.delete(word);wordScores.set(word,[...history,data.score].slice(-30))
+  if(wordScores.size>1000)wordScores.delete(wordScores.keys().next().value)
+  wordStats()
+  try{localStorage.setItem(wordKey,JSON.stringify([...wordScores]))}catch{$('wordTip').textContent+=' Browser storage full. Score is temporary.'}
+ }else $('wordResult').textContent=data.phones.length?'Try it aloud':'Listen and replay'
+}
+async function openWord(index){
+ if(busy||wordBusy)return
+ pointer=index
+ $('wordPicker').replaceChildren(...queue.map((item,i)=>new Option(item.word+' · '+(item.miss?'Check reading':'Check sounds'),i)))
+ $('wordPicker').value=index
+ $('wordPicker').hidden=queue.length<2
+ const {word,i,miss}=queue[pointer]
+ player.pause();synth?.cancel();clearReplay()
+ $('drillIndex').textContent='Word '+(pointer+1)+' of '+queue.length
+ $('targetWord').textContent=word
+ $('reason').textContent=miss?'Missed or heard differently':'Possible sound mismatch'
+ $('phrase').textContent=currentTake.words.slice(Math.max(0,i-3),i+4).join(' ')
+ $('nextWord').textContent=pointer===queue.length-1?'Finish':'Next word'
+ $('sounds').replaceChildren();$('soundHelp').hidden=true
+ $('wordResult').textContent='Loading sounds…';$('wordTip').textContent=''
+ wordButton.textContent='Record word';wordStats()
+ if(!drill.open)drill.showModal()
+ setWordBusy(true)
+ try{await assessWord(new Float32Array())}
+ catch(e){$('wordResult').textContent='Guide unavailable';$('wordTip').textContent=e.message}
+ finally{setWordBusy(false)}
+}
+$('train').onclick=()=>openWord(0)
+$('wordPicker').onchange=e=>openWord(Number(e.target.value))
+$('prevWord').onclick=()=>openWord(pointer-1)
+$('nextWord').onclick=()=>pointer+1<queue.length?openWord(pointer+1):drill.close()
+$('closeDrill').onclick=()=>drill.close()
+drill.oncancel=e=>{if(wordBusy)e.preventDefault()}
+drill.onclose=()=>{synth?.cancel();clearReplay()}
+function hear(text,rate){
+ wordPlayer.pause()
+ say(text,rate,$('wordTip'))
+}
+$('hearWord').onclick=()=>hear(queue[pointer].word,1)
+$('slowWord').onclick=()=>hear(queue[pointer].word,.6)
+$('hearPhrase').onclick=()=>hear($('phrase').textContent,.9)
+wordButton.onclick=async()=>{
+ if(wordMic?.state==='recording'){wordButton.disabled=true;wordMic.stop();return}
+ if(wordBusy)return
+ synth?.cancel();clearReplay();setWordBusy(true)
+ $('wordResult').textContent='Waiting for microphone…';$('wordTip').textContent=''
+ let input
+ try{
+  input=await media.getUserMedia({audio:mic.value?{deviceId:{exact:mic.value}}:true})
+  const chunks=[],m=new MediaRecorder(input)
+  wordMic=m
+  m.ondataavailable=e=>chunks.push(e.data)
+  m.onstop=async()=>{
+   clearTimeout(wordTimer);input.getTracks().forEach(t=>t.stop());wordMic=null
+   wordButton.disabled=true;wordButton.textContent='Try again'
+   $('wordResult').textContent='Checking your sounds…'
+   try{
+    const blob=new Blob(chunks,{type:m.mimeType})
+    wordPlayer.src=URL.createObjectURL(blob);wordPlayer.hidden=false
+    const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer())
+    await assessWord(audio.getChannelData(0))
+   }catch(e){$('wordResult').textContent='No new score';$('wordTip').textContent=e.message}
+   finally{setWordBusy(false)}
+  }
+  m.start();wordButton.disabled=false;wordButton.textContent='Stop & check'
+  $('wordResult').textContent='Say “'+queue[pointer].word+'” once. Stops after 6 seconds.'
+  wordTimer=setTimeout(()=>{if(m.state==='recording')m.stop()},6000)
+ }catch{
+  input?.getTracks().forEach(t=>t.stop());setWordBusy(false);wordMic=null
+  $('wordResult').textContent='Microphone unavailable. Check access and try again.'
+ }
+}
+
 function show(r){
+ buildQueue(r)
  let list=historyList.filter(sameScript),i=r?list.indexOf(r):-1,prev=list[i+1]
  $('total').textContent=r?.total??'–';$('ring').style.setProperty('--score',(r?.total||0)+'%')
  $('take').textContent=r?'Take '+(list.length-i):'No takes yet'
@@ -309,8 +455,8 @@ function historyView(){
  }
 }
 $('erase').onclick=()=>{
- if(confirm('Delete stored reports, the saved long script and its progress from this browser?')){
-  historyList=[];localStorage.removeItem('speaklab1');useText('');historyView()
+ if(confirm('Delete word practice scores, stored reports, the saved long script and its progress from this browser?')){
+  wordScores.clear();localStorage.removeItem(wordKey);historyList=[];localStorage.removeItem('speaklab1');useText('');historyView()
  }
 }
 const mic=$('mic'), media=navigator.mediaDevices
@@ -543,7 +689,7 @@ rec.onclick=async()=>{
 $('upload').onclick=()=>$('file').click()
 $('file').onchange=e=>{let f=e.target.files[0];if(f){synth?.cancel();analyze(f)}e.target.value=''}
 window.addEventListener('beforeunload',e=>{
- if(busy||editing){e.preventDefault();e.returnValue=true}
+ if(busy||editing||wordBusy){e.preventDefault();e.returnValue=true}
 })
 const savedBook=JSON.parse(localStorage.getItem(draftKey)||'null')
 if(savedBook)useText(savedBook.text,savedBook)

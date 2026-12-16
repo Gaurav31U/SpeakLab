@@ -21,6 +21,17 @@ For hands-free reading, select **Keep recording across sections** before you sta
 
 The browser stores one active long script, the current section and each section's latest score. The average weights scored sections by word count. Unscored sections are excluded. The last 100 individual reports are kept separately. Reopen in the same browser profile to resume. Clear history removes the saved script and reports.
 
+## Practice flagged words
+
+Open a scored take, scroll to **Word review** and select **Practice flagged words**. The queue groups repeated words and puts possible pronunciation mismatches before words that were missed or heard differently. These are suggestions. Names, background noise and recognition mistakes can also trigger flags.
+
+1. Choose a word. Listen at normal or slow speed and hear it in a short excerpt from your script. Playback uses a local English system voice.
+2. Select **Record word**, say it once, then **Stop & check**. Recording stops automatically after six seconds.
+3. Replay your attempt. The trainer compares recognized sounds with the closest CMUdict variant, highlights a sound to review when possible and suggests a way to practice. Words outside the dictionary support listening and replay only.
+4. Retry and compare the latest and best sound matches. Practice does not change your script score. Scores for short words can vary substantially with a single recognition error.
+
+This browser keeps the most recent 30 scores per word for up to 1,000 words. **Clear history** removes those scores too. The word recording is temporary and is released when you retry, switch words or close the trainer.
+
 ## Live reading guide
 
 Start recording to highlight the next word in yellow. The script scrolls as you speak. Tap a word to resume from that point if you repeat a line or the highlight gets out of sync. Final scoring uses the full recording independently.

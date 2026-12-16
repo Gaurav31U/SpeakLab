@@ -5,6 +5,7 @@ from functools import cache
 import cmudict
 import listening
 import guide
+import practice
 import numpy as np
 import onnxruntime as ort
 from rapidfuzz.distance import Levenshtein as lev
@@ -159,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(Path(__file__).with_name("index.html").read_bytes())
 
     def do_POST(self):
-        if self.path not in ("/grade","/follow") or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
+        if self.path not in ("/grade","/follow","/practice") or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
             return self.reply({},403)
         try:
             size=int(self.headers.get("Content-Length","0"))
@@ -171,7 +172,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Guide chunk too large")
                 return self.reply(guide.follow(self.headers.get("X-Take",""),script.decode(),raw,tokens))
             with LOCK:
-                result=grade(script.decode(),np.frombuffer(raw,dtype="<f4"))
+                audio=np.frombuffer(raw,dtype="<f4")
+                if self.path == "/practice":
+                    result=practice.practice(script.decode(),audio,models,recognize)
+                else:
+                    result=grade(script.decode(),audio)
             self.reply(result)
         except ValueError as e:
             self.reply(dict(error=str(e)),400)
