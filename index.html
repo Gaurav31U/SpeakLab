@@ -11,6 +11,19 @@
 #mic:disabled{opacity:.85}
 #enable{padding:9px 12px}
 #source{display:block;overflow-wrap:anywhere;margin-top:5px}
+
+#listener{margin-bottom:20px;background:#fcfff8}
+#ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:16px 0}
+.rating{padding:14px;background:#eaf3e5;border-radius:15px}
+.rating strong{font:32px Georgia;display:block;margin:5px 0}
+#impression{max-width:84ch}
+#guest{color:white;background:#155842}
+dialog{color:#18392f;width:min(470px,95vw);border:0;border-radius:22px;padding:26px}
+dialog::backdrop{background:#103d33}
+dialog label{display:block;margin:12px 0}
+dialog select,dialog textarea{display:block;width:100%;border:1px solid #bccbbc;padding:9px;border-radius:10px;font:inherit;margin:5px 0}
+dialog textarea{height:76px}
+#opinions p{overflow-wrap:anywhere}
 </style></head>
 <body><header><div class="logo"><svg width="39" height="39" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11v5M8 6v14M13 2v22M18 8v11M23 11v4" stroke="#c8f98a" stroke-width="3" stroke-linecap="round"/></svg>SpeakLab</div><small>English practice · On this device</small></header>
 <main><h1>Find your speaking rhythm.</h1><p class="muted">Read your script aloud, review your delivery, then try another take.</p>
@@ -23,13 +36,27 @@
 <button id="enable">Show devices</button></div>
 <div class="row"><small id="state">Ready to record</small><time id="timer">00:00</time></div><canvas id="wave" width="1100" height="152"></canvas><div class="row"><button id="record">Start recording</button><button id="upload">Import audio</button><input type="file" id="file" accept="audio/*" hidden></div><audio id="player" controls hidden></audio><small id="source" aria-live="polite"></small><p id="status" role="status"></p></div></section>
 <aside class="card"><div class="row"><h2>Coach report</h2><small id="take">No takes yet</small></div><div class="ring" id="ring"><div><b id="total">–</b><small>out of 100</small></div></div><div class="center" id="delta">Your first take sets the baseline</div><div id="metrics"></div><div class="hint" id="tips">Read at a comfortable pace. Keep the microphone at a steady distance.</div></aside></div>
+<section id="listener" class="card">
+<div class="row"><h2>How you sound to a listener</h2><button id="guest" hidden>Ask someone to listen</button></div>
+<p class="muted">DNSMOS estimates recording quality on a scale of 1 to 5. Higher is better. Your speaking score stays separate.</p>
+<div id="ratings"></div><p id="impression"></p><small id="basis"></small><div id="opinions"></div>
+</section>
+<dialog id="panel" aria-labelledby="guestTitle"><form id="feedback">
+<h2 id="guestTitle">Listen without the script</h2>
+<p>Hand the device to a listener. Play the take, then rate what you heard. Your feedback will be saved in this browser.</p>
+<audio controls id="sample"></audio>
+<label>How easy was it to follow?<select name="clarity" required><option value="">Choose a rating</option><option>1 · Very difficult</option><option>2 · Difficult</option><option>3 · Manageable</option><option>4 · Easy</option><option>5 · Effortless</option></select></label>
+<label>How engaging was the delivery?<select name="engagement" required><option value="">Choose a rating</option><option>1 · Very flat</option><option>2 · A little flat</option><option>3 · Neutral</option><option>4 · Engaging</option><option>5 · Very engaging</option></select></label>
+<label>What stood out? (optional)<textarea name="note" maxlength="240" placeholder="One thing you liked or would change"></textarea></label>
+<div class="row"><button type="button" id="cancel">Cancel</button><button id="saveGuest" disabled>Save feedback</button></div>
+</form></dialog>
 <section id="review" class="card" hidden><h2>Word review</h2><p class="muted">Select a word to hear it. <span class="miss">Peach</span> means missed or heard differently. <span class="weak">Yellow</span> suggests a sound to review.</p><div id="marked"></div><b>What the coach heard</b><p id="heard"></p><p id="stats" class="muted"></p></section>
 <section class="card history"><div class="row"><h2>Practice history</h2><button id="erase">Clear history</button></div><div id="entries"></div></section>
 <details><summary>How scores and privacy work</summary>
 <p>Script match measures word edits. Pronunciation estimates sound similarity against the first US English dictionary pronunciation. Missed words and extra sounds also affect it. Names, connected speech, accents and recognition errors can lower scores. Review flags are suggestions. Spell out numbers for best results.</p>
 <p>Voice delivery combines pace (60%) and recording level (40%). The practice target is 105–165 words per minute, with deductions for pauses over 1.2 seconds and very quiet or distorted audio. Under six heard words, only level is scored. Microphone settings affect this measure. Pitch range shows the middle 80% of estimated voiced pitches when enough speech is available. It is for feedback only.</p>
 <p>Overall score = 50% script match + 30% pronunciation + 20% delivery weighted by script match. If pronunciation is unavailable, script match replaces it. These are practice estimates.</p>
-<p>Audio is analyzed on this PC and kept in memory for replay until replaced or reloaded. This browser saves the last 100 scripts, transcripts and reports on this device. Clear history to remove them. Listen uses a local English system voice when available.</p></details></main>
+<p>Audio is analyzed on this PC and kept in memory for replay until replaced or reloaded. This browser saves the last 100 scripts, transcripts, listener feedback and reports on this device. Clear history to remove them. Listen uses a local English system voice when available.</p></details></main>
 <script>
 const $=id=>document.getElementById(id), script=$('script'), rec=$('record'), player=$('player'), synth=window.speechSynthesis
 let historyList=JSON.parse(localStorage.getItem('speaklab1')||'[]'), recorder, ctx, stream, analyser, start, busy=false
@@ -44,6 +71,59 @@ function say(text){
 synth?.getVoices()
 $('listen').onclick=()=>synth?.speaking?synth.cancel():say(script.value)
 $('clear').onclick=()=>{script.value='';change();script.focus()}
+let currentTake=null
+function listenerReport(r,prev){
+ currentTake=r
+ const q=r?.quality, prior=prev?.quality
+ $('guest').hidden=!r||player.hidden
+ $('ratings').replaceChildren()
+ $('opinions').replaceChildren()
+ $('basis').textContent=''
+ for(const [i,g] of (r?.guests||[]).entries()){
+  const line=el('div','','hint')
+  line.append(el('b','Listener '+(i+1)+' · Easy to follow '+g.clarity+'/5 · Engaging '+g.engagement+'/5'))
+  if(g.note)line.append(el('p',g.note))
+  $('opinions').append(line)
+ }
+ const tips=[]
+ if(!q)tips.push(r?'Record again to get a listening report for this script.':'Read for at least 10 seconds to get a more useful estimate. You can also ask someone nearby to rate your delivery after recording.')
+ else if(q.status==='short')tips.push('Too little speech to estimate audio quality. Try a full sentence lasting 10 seconds.')
+ else if(q.status!=='ok')tips.push('Quality model unavailable. Run Setup-SpeakLab.cmd, then restart SpeakLab.')
+ else{
+  for(const [k,label] of [['overall','Overall listening quality'],['speech','Speech quality'],['background','Freedom from noise']]){
+   const box=el('div','','rating')
+   const change=prior?.status==='ok'?Math.round((q[k]-prior[k])*100)/100:null
+   box.append(el('span',label),el('strong',q[k].toFixed(2)+' / 5'),el('small',change==null?'First estimate':(change>0?'+':'')+change.toFixed(2)+' vs previous take'))
+   $('ratings').append(box)
+  }
+  if(q.background<3)tips.push('Background sound may compete with your voice. Try a quieter spot and record the same passage again.')
+  else if(q.speech<3)tips.push('Speech may sound distorted or muffled. Try a steady mic distance and check the replay for distortion.')
+  else tips.push('Listen back once without reading along. Can you follow every word at a comfortable volume?')
+  $('basis').textContent=(q.repeated?'Short clip repeated for analysis. Try 10 seconds or more. ':'')+'These estimates reflect the microphone and room too. Small changes can be noise. Only a listener can tell you how engaging your voice sounds to them.'
+ }
+ if(r?.pace!=null){
+  tips.push(r.wpm>165?'At '+r.wpm+' words per minute, key ideas may pass quickly. Pause after the main point.':r.wpm<105?'At '+r.wpm+' words per minute, the reading may feel slow. Connect words within a phrase.':'Your pace falls within the practice range.')
+  if(r.pitch!=null)tips.push(r.pitch<2.5?'Pitch stayed fairly level. Try lifting one key word.':'Your pitch varied by about '+r.pitch+' semitones. Listen for which words stand out.')
+ }
+ $('impression').textContent=tips.join(' ')
+}
+$('guest').onclick=()=>{
+ if(!currentTake||player.hidden||busy)return
+ player.pause();synth?.cancel();$('feedback').reset();$('saveGuest').disabled=true
+ $('sample').src=player.src;$('panel').showModal()
+}
+$('sample').onplaying=()=>$('saveGuest').disabled=false
+$('cancel').onclick=()=>$('panel').close()
+$('panel').onclose=()=>{$('sample').pause();$('sample').removeAttribute('src');$('sample').load()}
+$('feedback').onsubmit=e=>{
+ e.preventDefault()
+ if($('saveGuest').disabled)return
+ const f=new FormData(e.target)
+ const r=currentTake
+ r.guests=[...(r.guests||[]),{clarity:Number(f.get('clarity')[0]),engagement:Number(f.get('engagement')[0]),note:f.get('note').trim()}]
+ try{localStorage.setItem('speaklab1',JSON.stringify(historyList))}catch{$('status').textContent='Feedback is temporary because browser storage is full.'}
+ $('panel').close();show(r)
+}
 function show(r){
  let list=historyList.filter(t=>key(t.script)===key(script.value)),i=r?list.indexOf(r):-1,prev=list[i+1]
  $('total').textContent=r?.total??'–';$('ring').style.setProperty('--score',(r?.total||0)+'%')
@@ -55,6 +135,7 @@ function show(r){
  let m=el('div','','metric'),row=el('div','','row'),track=el('div','','track'),bar=el('div','')
  row.append(el('span',label),el('b',(r?.[id]??'–')+(prev?.[id]!=null&&r?.[id]!=null?'  ('+diff(r[id]-prev[id])+')':'')))
  bar.style.width=(r?.[id]||0)+'%';track.append(bar);m.append(row,track);$('metrics').append(m)}
+ listenerReport(r,prev)
  $('review').hidden=!r
  $('tips').replaceChildren(...(r?.tips||['Read at a comfortable pace. Keep the microphone at a steady distance.']).map(t=>el('p',t)))
  if(!r)return
@@ -62,7 +143,7 @@ function show(r){
  $('heard').textContent=r.transcript
  $('stats').textContent=(r.pace==null?'Too short to score pace':r.wpm+' words/min • Pace '+r.pace+'/100')+' • Level '+r.volume+'/100 ('+r.level+' dBFS) • Long pauses '+r.pauses+' • Dictionary coverage '+r.known+'/'+r.words.length
 }
-function resetAudio(){$('source').textContent='';player.pause();URL.revokeObjectURL(player.src);player.removeAttribute('src');player.hidden=true}
+function resetAudio(){$('guest').hidden=true;$('source').textContent='';player.pause();URL.revokeObjectURL(player.src);player.removeAttribute('src');player.hidden=true}
 function change(r){synth?.cancel();resetAudio();$('status').textContent='';let n=key(script.value).split(' ').filter(Boolean).length;$('count').textContent=n+' words · ~'+Math.ceil(n*60/135)+' sec';rec.disabled=$('upload').disabled=!n||n>300;show(r||historyList.find(t=>key(t.script)===key(script.value)))}
 script.oninput=()=>change()
 function historyView(){

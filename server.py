@@ -3,6 +3,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from functools import cache
 import cmudict
+import listening
 import numpy as np
 import onnxruntime as ort
 from rapidfuzz.distance import Levenshtein as lev
@@ -132,7 +133,9 @@ def grade(script,x):
         tips.append("Try shortening the longest breaks between phrases.")
     if pitch is not None and pitch<2.5:
         tips.append("Your pitch stayed fairly even. Try lifting one important word, then lowering your voice at the end.")
-    return dict(pitch=pitch,total=total,match=match,phone=phone,known=known,voice=voice,volume=volume,pace=pace,
+    speech_seconds=sum(s["end"]-s["start"] for s in spans)/RATE
+    quality=listening.estimate(x,speech_seconds)
+    return dict(quality=quality,pitch=pitch,total=total,match=match,phone=phone,known=known,voice=voice,volume=volume,pace=pace,
                 level=round(level),wpm=wpm,pauses=pauses,transcript=transcript,words=ref,missing=missing,
                 weak=weak,extra=extra,tips=tips or ["Try emphasizing one key word in each sentence."])
 

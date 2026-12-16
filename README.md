@@ -27,3 +27,17 @@ The app compares the whole sound sequence with CMUdict using edit distance. Word
 Compare readings in similar conditions. Delivery reflects pacing, pauses and recording level. Pitch variation is informational. Scoring weights have not been calibrated against human raters.
 
 The browser keeps up to 100 reports with scripts and transcripts in local storage. Audio is available for immediate replay only. The project folder does not include models or reports.
+
+## How you sound to a listener
+
+Read for 10 seconds or longer. SpeakLab uses [Microsoft DNSMOS P.835](https://arxiv.org/abs/2110.01763) to estimate speech signal quality, background noise quality and overall listening quality on a 1–5 scale. Higher values are better. Compare takes recorded in similar conditions. Microphones, noise suppression and the room affect all three estimates. The tool was developed for evaluating noise suppression. It cannot judge the appeal of a voice or predict a particular person's opinion.
+
+The app repeats short clips to fill the 9.01-second model window and averages overlapping windows across longer clips. It skips estimates below three seconds of detected speech. Pace and pitch suggestions use separate heuristics. The original practice score is unchanged.
+
+For a human perspective, choose **Ask someone to listen** before replacing or reloading a take. Hand the device to someone nearby. The playback form hides the script and scores. Their ease-of-following and engagement ratings and optional comment stay with the report in this browser. Clear history removes the stored reports and comments. No recording is uploaded.
+
+Existing installations can rerun Setup-SpeakLab.cmd to download the additional model, then restart the server and refresh the page. Older reports retain their original scores.
+
+### Attribution
+
+The [DNSMOS P.835 model and calibration coefficients](https://github.com/microsoft/DNS-Challenge/tree/785ab12275d5cf9341c5e946b0eee9f8825ece3b/DNSMOS) come from Microsoft DNS-Challenge, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). SpeakLab adapts the standard calibration and uses its own window sampling and short-clip checks. See Chandan K. A. Reddy, Vishak Gopal and Ross Cutler, *DNSMOS P.835* (2022).
