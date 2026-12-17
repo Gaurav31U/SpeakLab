@@ -101,11 +101,15 @@ def grade(script,x):
     spoken=tokens(transcript)
     if not spoken:
         raise ValueError("I couldn't make out any words. Try closer to the microphone.")
-    missing,extra=[],[]
+    missing,extra,substitutions,insertions=[],[],{},[]
     for op,a,b,c,d in lev.opcodes(ref,spoken):
         if op!="equal":
             missing.extend(range(a,b))
             extra.extend(spoken[c:d])
+            if op=="replace":
+                substitutions.update(zip(range(a,b),spoken[c:d]))
+            elif op=="insert":
+                insertions.extend(spoken[c:d])
     match=round(100*lev.normalized_similarity(ref,spoken))
     phone,weak,known=pronunciation(ref,recognize(x,model),lex)
     duration=len(x)/RATE
@@ -137,7 +141,8 @@ def grade(script,x):
         tips.append("Your pitch stayed fairly even. Try lifting one important word, then lowering your voice at the end.")
     speech_seconds=sum(s["end"]-s["start"] for s in spans)/RATE
     quality=listening.estimate(x,speech_seconds)
-    return dict(quality=quality,pitch=pitch,total=total,match=match,phone=phone,known=known,voice=voice,volume=volume,pace=pace,
+    return dict(speechSeconds=round(speech_seconds,3),substitutions=substitutions,insertions=insertions,
+                quality=quality,pitch=pitch,total=total,match=match,phone=phone,known=known,voice=voice,volume=volume,pace=pace,
                 level=round(level),wpm=wpm,pauses=pauses,transcript=transcript,words=ref,missing=missing,
                 weak=weak,extra=extra,tips=tips or ["Try emphasizing one key word in each sentence."])
 

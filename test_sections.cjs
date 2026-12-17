@@ -25,3 +25,33 @@ test('sentence boundaries and numeric text',()=>{
  assert.ok(splitText(text).every(p=>p.text.trim().endsWith('.')))
  assert.ok(splitText('2026 '.repeat(300)).every(p=>p.last-p.first<=29))
 })
+
+const {collectFlags,spokenTime,sectionSnapshot}=require('node:vm').runInNewContext(
+ html.slice(html.indexOf('function sectionSnapshot('),html.indexOf('function launchList('))+
+ ';({collectFlags,spokenTime,sectionSnapshot})'
+)
+test('combine sound flags and reading errors while retaining their original context',()=>{
+ const first=sectionSnapshot({words:['say','red','red'],missing:[1,2],weak:[1,0],
+  substitutions:{1:'read'},speechSeconds:3600.2,insertions:['um']})
+ const last=sectionSnapshot({words:['red','sky'],missing:[],weak:[0],speechSeconds:61.6})
+ const report=collectFlags([first,last])
+ assert.equal(spokenTime(report.seconds),'01:01:02')
+ assert.equal(report.all.length,2)
+ assert.equal(report.missed[0].count,2)
+ assert.deepEqual([...report.missed[0].heard],['read',null])
+ assert.equal(report.extras.get('um'),1)
+ assert.equal(report.pronunciation.length,2)
+ assert.equal(report.all.find(w=>w.word==='red').words[1],'sky')
+})
+test('over 100 sections, legacy timing gaps and replacing a retry',()=>{
+ const reports=Array.from({length:120},()=>({words:['key'],missing:[],weak:[0],speechSeconds:60}))
+ assert.equal(collectFlags(reports).all[0].count,120)
+ reports[0]={words:['key'],missing:[],weak:[],speechSeconds:30}
+ reports[1]=undefined
+ delete reports[2].speechSeconds
+ const summary=collectFlags(reports)
+ assert.equal(summary.seconds,117*60+30)
+ assert.equal(summary.all[0].count,118)
+ assert.deepEqual([...summary.untimed],[2,3])
+ assert.deepEqual([...summary.unknown],[2])
+})

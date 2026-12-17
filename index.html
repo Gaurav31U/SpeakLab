@@ -82,6 +82,15 @@ header small{margin-left:auto;margin-right:6px}
 [data-theme=dark] .miss{background:#673625;color:#ffdfd2}
 [data-theme=dark] .weak,[data-theme=dark] #sounds .weak{background:#624d16;color:#fff1b9}
 [data-theme=dark] dialog::backdrop{background:#08120f}
+#finalReport{scroll-margin:16px;margin:20px 0}
+#finalStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:18px 0}
+#finalReport h3{font-size:17px;margin:14px 0}
+#practiceAll{background:#155842;color:white}
+.flagList{display:flex;gap:8px;flex-wrap:wrap;max-height:300px;overflow:auto;padding:4px}
+.flagList button{display:grid;gap:2px;max-width:100%;border:0;border-radius:10px;text-align:left;padding:9px 13px;overflow-wrap:anywhere}
+.flagList span{font-size:12px;font-weight:400}
+#extraList,#coverage{overflow-wrap:anywhere}
+#coverage:empty,#extraList:empty{display:none}
 </style></head>
 <body><header><div class="logo"><svg width="39" height="39" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11v5M8 6v14M13 2v22M18 8v11M23 11v4" stroke="#c8f98a" stroke-width="3" stroke-linecap="round"/></svg>SpeakLab</div><small>English practice · On this device</small>
 <button id="theme" type="button">
@@ -92,6 +101,7 @@ header small{margin-left:auto;margin-right:6px}
 <div class="layout"><section class="card studio"><div class="pad"><div class="row"><h2><label for="script">Your script</label></h2><nav><button id="loadText">Open .txt</button><input hidden type="file" id="textFile" accept=".txt,text/plain"><button id="clear">Clear</button><button id="listen">▷ Listen</button></nav></div>
 <div id="parts" hidden>
 <div class="row"><small id="summary"></small><button id="editBook">Edit full script</button></div>
+<button hidden id="viewFinal">View full report</button>
 <progress id="progress" aria-label="Words in scored sections"></progress>
 <div class="row"><button id="back">Previous</button><select id="jump" aria-label="Go to section"></select><button id="forward">Next</button></div>
 <label><input type="checkbox" id="continuous"> Keep recording across sections</label>
@@ -138,6 +148,18 @@ header small{margin-left:auto;margin-right:6px}
 <div class="row"><button id="prevWord">Previous</button><button id="nextWord">Next word</button></div>
 </dialog>
 <section id="review" class="card" hidden><div class="row"><h2>Word review</h2><button id="train" hidden>Practice flagged words</button></div><p class="muted">Select a word to hear it. <span class="miss">Peach</span> means missed or heard differently. <span class="weak">Yellow</span> suggests a sound to review.</p><div id="marked"></div><b>What the coach heard</b><p id="heard"></p><p id="stats" class="muted"></p></section>
+<section id="finalReport" class="card" hidden aria-labelledby="finalTitle">
+<div class="row"><div><h2 id="finalTitle">Full script report</h2><small id="sectionTotal"></small></div>
+<button id="practiceAll">Practice all flagged words</button></div>
+<div id="finalStats">
+<div class="rating"><span id="timeLabel">Total speaking time</span><strong id="spokenTotal"></strong><small>Detected speech · hh:mm:ss</small></div>
+<div class="rating">Script score<strong id="finalAverage"></strong><small>Weighted by word count</small></div>
+<div class="rating">Words to practice<strong id="finalCount"></strong><small>Distinct script words</small></div>
+</div>
+<p class="hint" id="coverage"></p>
+<p class="muted">Select a word to practice it. × shows how often it was flagged and § shows the section. Speech recognition can mishear words and cannot verify spelling.</p>
+<div id="missedList"></div><div id="soundList"></div><p class="muted" id="extraList"></p>
+</section>
 <section class="card history"><div class="row"><h2>Practice history</h2><button id="erase">Clear history</button></div><div id="entries"></div></section>
 <details><summary>How scores and privacy work</summary>
 <p>Script match measures word edits. Pronunciation estimates sound similarity against the first US English dictionary pronunciation. Missed words and extra sounds also affect it. Names, connected speech, accents and recognition errors can lower scores. Review flags are suggestions. Spell out numbers for best results.</p>
@@ -220,6 +242,91 @@ const wordKey='speaklab-word-scores-v1'
 let wordScores=new Map(JSON.parse(localStorage.getItem(wordKey)||'[]'))
 let queue=[],pointer=0,wordMic=null,wordBusy=false,wordTimer
 const soundNames={AA:'ah',AE:'a (cat)',AH:'uh',AO:'aw',AW:'ow',AY:'eye',EH:'e (bed)',ER:'er',EY:'ay',IH:'i (sit)',IY:'ee',OW:'oh',OY:'oy',UH:'oo (book)',UW:'oo (food)',HH:'h',JH:'j',DH:'th (this)',TH:'th (thin)',ZH:'zh'}
+function sectionSnapshot(r){
+ const {words,missing,weak,speechSeconds,substitutions,insertions}=r
+ return {words,missing,weak,speechSeconds,substitutions,insertions}
+}
+function spokenTime(seconds){
+ const t=Math.round(seconds)
+ return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+function collectFlags(reports){
+ const reading=new Map(),sounds=new Map(),extras=new Map(),unknown=[],untimed=[]
+ let seconds=0
+ reports.forEach((report,part)=>{
+  if(!report){unknown.push(part+1);untimed.push(part+1);return}
+  if(Number.isFinite(report.speechSeconds))seconds+=report.speechSeconds
+  else untimed.push(part+1)
+  const missing=new Set(report.missing)
+  const add=(map,i)=>{
+   const word=report.words[i]
+   if(!word)return
+   if(!map.has(word))map.set(word,{word,i,part,words:report.words,miss:map===reading,count:0,sections:new Set(),heard:new Set()})
+   const entry=map.get(word)
+   entry.count++;entry.sections.add(part+1)
+   if(entry.miss&&report.substitutions)entry.heard.add(report.substitutions[i]||null)
+  }
+  for(const i of missing)add(reading,i)
+  for(const i of report.weak)if(!missing.has(i))add(sounds,i)
+  for(const word of report.insertions||[])extras.set(word,(extras.get(word)||0)+1)
+ })
+ const ordered=map=>Array.from(map.values()).sort((a,b)=>b.count-a.count)
+ const pronunciation=ordered(sounds),missed=ordered(reading)
+ return {seconds,unknown,untimed,extras,pronunciation,missed,all:[...pronunciation,...missed.filter(item=>!sounds.has(item.word))]}
+}
+function launchList(items,index=0){
+ if(!items.length||busy||wordBusy)return
+ queue=items
+ openWord(index)
+}
+function renderGroup(id,title,items,missing,showSections,partial){
+ const group=$(id),row=el('div','','row'),button=el('button','Practice list')
+ row.append(el('h3',title+' ('+items.length+')'))
+ group.replaceChildren(row)
+ if(!items.length){group.append(el('small',partial?'No flags in available reports.':'No words flagged.'));return}
+ button.onclick=()=>launchList(items);row.append(button)
+ const list=el('div','','flagList')
+ items.forEach((item,i)=>{
+  const b=el('button','',missing?'miss':'weak')
+  b.append(el('b',item.word+(item.count>1?' ×'+item.count:'')))
+  const labels=[]
+  if(item.heard.has(null))labels.push('Not detected')
+  const alternatives=[...item.heard].filter(Boolean)
+  if(alternatives.length)labels.push('Heard “'+alternatives.join('”, “')+'”')
+  if(showSections)labels.push('§ '+[...item.sections].join(', '))
+  if(labels.length)b.append(el('span',labels.join(' · ')))
+  b.onclick=()=>launchList(items,i)
+  list.append(b)
+ })
+ group.append(list)
+}
+function finalReport(r){
+ const multi=inBook()
+ const ready=multi?book.parts.every((_,i)=>book.scores[i]!=null):!!r&&!editing
+ $('finalReport').hidden=!ready
+ $('viewFinal').hidden=!ready||!multi
+ if(!ready)return
+ const reports=multi?book.parts.map((_,i)=>book.reports[i]):[r]
+ const flags=collectFlags(reports)
+ const {seconds,untimed,unknown,missed,pronunciation,all,extras}=flags
+ $('finalTitle').textContent=multi?'Full script report':'Reading summary'
+ $('sectionTotal').textContent=multi?reports.length+' sections · Latest take per section':'This take'
+ $('spokenTotal').textContent=untimed.length===reports.length?'Unavailable':spokenTime(seconds)
+ $('timeLabel').textContent=untimed.length?'Available speaking time':'Total speaking time'
+ $('finalCount').textContent=all.length
+ $('finalAverage').textContent=(multi?Math.round(book.parts.reduce((n,p,i)=>n+(p.last-p.first)*book.scores[i],0)/book.parts.at(-1).last):r.total)+'/100'
+ const notices=[]
+ if(untimed.length)notices.push('No saved timing for section '+untimed.join(', ')+'.')
+ if(unknown.length)notices.push('Word details unavailable for section '+unknown.join(', ')+'.')
+ $('coverage').textContent=notices.join(' ')+(notices.length?' Rerecord those sections to complete this report.':'')
+ $('practiceAll').hidden=!all.length
+ $('practiceAll').onclick=()=>launchList(all)
+ renderGroup('missedList','Missed or heard differently',missed,true,multi,unknown.length)
+ renderGroup('soundList','Pronunciation to review',pronunciation,false,multi,unknown.length)
+ $('extraList').textContent=extras.size?'Extra words heard · '+[...extras].map(([w,n])=>w+(n>1?' ×'+n:'')).join(', '):''
+}
+$('viewFinal').onclick=()=>$('finalReport').scrollIntoView({block:'start'})
+
 function buildQueue(r){
  queue=[]
  const seen=new Set()
@@ -279,7 +386,9 @@ async function openWord(index){
  $('drillIndex').textContent='Word '+(pointer+1)+' of '+queue.length
  $('targetWord').textContent=word
  $('reason').textContent=miss?'Missed or heard differently':'Possible sound mismatch'
- $('phrase').textContent=currentTake.words.slice(Math.max(0,i-3),i+4).join(' ')
+ const item=queue[pointer]
+ if(item.words&&inBook())$('reason').textContent+=' · Section '+(item.part+1)
+ $('phrase').textContent=(item.words||currentTake.words).slice(Math.max(0,i-3),i+4).join(' ')
  $('nextWord').textContent=pointer===queue.length-1?'Finish':'Next word'
  $('sounds').replaceChildren();$('soundHelp').hidden=true
  $('wordResult').textContent='Loading sounds…';$('wordTip').textContent=''
@@ -290,7 +399,7 @@ async function openWord(index){
  catch(e){$('wordResult').textContent='Guide unavailable';$('wordTip').textContent=e.message}
  finally{setWordBusy(false)}
 }
-$('train').onclick=()=>openWord(0)
+$('train').onclick=()=>{buildQueue(currentTake);openWord(0)}
 $('wordPicker').onchange=e=>openWord(Number(e.target.value))
 $('prevWord').onclick=()=>openWord(pointer-1)
 $('nextWord').onclick=()=>pointer+1<queue.length?openWord(pointer+1):drill.close()
@@ -349,6 +458,7 @@ function show(r){
  row.append(el('span',label),el('b',(r?.[id]??'–')+(prev?.[id]!=null&&r?.[id]!=null?'  ('+diff(r[id]-prev[id])+')':'')))
  bar.style.width=(r?.[id]||0)+'%';track.append(bar);m.append(row,track);$('metrics').append(m)}
  listenerReport(r,prev)
+ finalReport(r)
  $('review').hidden=!r
  $('tips').replaceChildren(...(r?.tips||['Read at a comfortable pace. Keep the microphone at a steady distance.']).map(t=>el('p',t)))
  if(!r)return
@@ -390,7 +500,7 @@ function splitText(text){
 function saveBook(){
  if(!book)return
  try{
-  localStorage.setItem(draftKey,JSON.stringify({text:book.text,section,scores:book.scores,id:book.id}))
+  localStorage.setItem(draftKey,JSON.stringify({text:book.text,section,scores:book.scores,reports:book.reports,id:book.id}))
   $('storage').textContent=''
  }catch{$('storage').textContent='Browser storage full. Keep this tab open and save a copy of your text.'}
 }
@@ -399,7 +509,10 @@ function useText(text,saved=null){
  editing=away=false
  if(parts.length>1){
   if(!saved&&book?.text===text)saved={...book,section}
-  book={text,parts,id:saved?.id||crypto.randomUUID(),scores:saved?.scores||{}}
+  book={text,parts,id:saved?.id||crypto.randomUUID(),scores:saved?.scores||{},reports:saved?.reports||{}}
+  for(const take of historyList){
+   if(take.bookId===book.id&&!book.reports[take.part])book.reports[take.part]=sectionSnapshot(take)
+  }
   section=Math.min(saved?.section||0,parts.length-1)
   openPart(section)
  }else{
@@ -661,7 +774,7 @@ async function scoreAudio(blob,text,part){
  const resp=await fetch('/grade',{method:'POST',body:new Blob([text.trim().replace(/\s+/g,' '),'\0',mono])}),r=await resp.json()
  if(!resp.ok)throw Error(r.error||'Could not analyze audio.')
  r.script=text;r.date=Date.now()
- if(part!=null){r.part=part;r.bookId=book.id;book.scores[part]=r.total;saveBook()}
+ if(part!=null){r.part=part;r.bookId=book.id;book.scores[part]=r.total;book.reports[part]=sectionSnapshot(r);saveBook()}
  historyList.unshift(r);historyList.length=Math.min(100,historyList.length)
  try{localStorage.setItem('speaklab1',JSON.stringify(historyList))}catch{$('storage').textContent='Browser storage full. New reports may be temporary.'}
  return r
@@ -672,6 +785,7 @@ async function analyze(blob,device,session){
   if(session)await session.pending
   const r=await scoreAudio(blob,script.value,inBook()?section:null)
   show(r);$('status').textContent='Take scored · '+r.total+'/100'
+  if(inBook()&&!$('finalReport').hidden)$('finalReport').scrollIntoView({block:'start'})
  }catch(e){$('status').textContent='No new score. '+e.message}
  finally{
   if(session?.failed.length)$('status').textContent+=' · Retry sections '+session.failed.join(', ')

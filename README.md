@@ -32,6 +32,12 @@ Open a scored take, scroll to **Word review** and select **Practice flagged word
 
 This browser keeps the most recent 30 scores per word for up to 1,000 words. **Clear history** removes those scores too. The word recording is temporary and is released when you retry, switch words or close the trainer.
 
+## Full script report
+
+Once every section has a score, the full report appears below the last word review. Use **View full report** to return to it. Total speaking time adds the detected speech intervals from the latest scored take of each section. Longer silent gaps and earlier retries are excluded. Old reports without timing data are marked as incomplete.
+
+Review **Missed or heard differently** for omitted words and possible substitutions, and **Pronunciation to review** for sound mismatches. The transcript cannot establish spelling. Counts show repeated flags and section numbers identify where they occurred. Choose an individual word, practice a list or use **Practice all flagged words**. The combined list includes each word once. Practice scores stay separate.
+
 ## Live reading guide
 
 Start recording to highlight the next word in yellow. The script scrolls as you speak. Tap a word to resume from that point if you repeat a line or the highlight gets out of sync. Final scoring uses the full recording independently.
