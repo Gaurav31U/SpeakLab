@@ -55,3 +55,23 @@ test('over 100 sections, legacy timing gaps and replacing a retry',()=>{
  assert.deepEqual([...summary.untimed],[2,3])
  assert.deepEqual([...summary.unknown],[2])
 })
+
+const {splitBook,appendedText}=require('node:vm').runInNewContext(
+ html.slice(html.indexOf('function splitText('),html.indexOf('function saveBook('))+';({splitBook,appendedText})'
+)
+test('append preserves all 32 earlier sections, including a short final section',()=>{
+ const old='read '.repeat(31*230+91)
+ const extended=old+'practice '.repeat(18*230)
+ const parts=splitBook(extended,[old.length])
+ assert.equal(parts.length,50)
+ assert.deepEqual(parts.slice(0,32),splitBook(old))
+ assert.equal(parts[32].first,parts[31].last)
+ assert.equal(parts.map(p=>p.text).join(''),extended)
+ assert.equal(splitBook(extended+'done',[old.length,extended.length]).length,51)
+})
+test('detect appended text while protecting edited words',()=>{
+ assert.equal(appendedText('read','reading'),null)
+ assert.equal(appendedText('one two','one three'),null)
+ assert.equal(appendedText('one\r\ntwo ','one\ntwo three'),'three')
+ assert.equal(appendedText('one two','one two\nthree'),'\nthree')
+})

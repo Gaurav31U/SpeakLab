@@ -15,7 +15,11 @@ Use the same browser profile for comparisons. The optional Listen feature needs 
 
 ## Long scripts
 
-Paste the whole text, including scripts of 20,000 words. SpeakLab automatically divides it into sections of up to 230 words, preferring sentence breaks. Pick a section from the menu or use Previous and Next. Use **Edit full script** to change the original text. Applying changed text starts fresh progress.
+Paste the whole text, including scripts of 20,000 words. SpeakLab automatically divides it into sections of up to 230 words, preferring sentence breaks. Pick a section from the menu or use Previous and Next.
+
+Choose **Append text**, paste just the new material or open a text file, then choose **Add sections**. SpeakLab preserves existing section boundaries, scores, timing and word reports. It opens the first unscored section. For example, adding 18 sections after completing 32 shows 32/50 scored and opens section 33.
+
+You can also use **Edit full script** or open an extended copy of the original file. Keep the existing text unchanged and add new words at the end. Changing earlier text prompts you before resetting progress.
 
 For hands-free reading, select **Keep recording across sections** before you start. When the yellow guide reaches the end, pause briefly as the recorder switches to the next section. Earlier sections are scored in the background. If recognition falls behind, tap the current word or press **Next section**. Recording stops after three minutes in any one section. Stop & score ends the session. Only the last segment is available for immediate replay.
 

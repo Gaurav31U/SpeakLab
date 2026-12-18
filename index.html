@@ -100,13 +100,14 @@ header small{margin-left:auto;margin-right:6px}
 <main><h1>Find your speaking rhythm.</h1><p class="muted">Read your script aloud, review your delivery, then try another take.</p>
 <div class="layout"><section class="card studio"><div class="pad"><div class="row"><h2><label for="script">Your script</label></h2><nav><button id="loadText">Open .txt</button><input hidden type="file" id="textFile" accept=".txt,text/plain"><button id="clear">Clear</button><button id="listen">▷ Listen</button></nav></div>
 <div id="parts" hidden>
-<div class="row"><small id="summary"></small><button id="editBook">Edit full script</button></div>
+<div class="row"><small id="summary"></small><nav><button id="appendBook">Append text</button><button id="editBook">Edit full script</button></nav></div>
 <button hidden id="viewFinal">View full report</button>
 <progress id="progress" aria-label="Words in scored sections"></progress>
 <div class="row"><button id="back">Previous</button><select id="jump" aria-label="Go to section"></select><button id="forward">Next</button></div>
 <label><input type="checkbox" id="continuous"> Keep recording across sections</label>
 <small style="display:block">Pause briefly when the section changes. If the guide stalls, choose Next section before the 3-minute limit.</small>
 </div>
+<small id="appendHint" hidden>Paste only the new text below or open a .txt file. Your existing sections and scores will stay in place.</small>
 <button hidden id="apply">Apply script</button> <button hidden id="cancelEdit">Cancel edit</button>
 <button hidden id="returnBook">Return to long script</button>
 <small id="storage" role="status"></small>
@@ -524,19 +525,54 @@ function splitText(text){
  }
  return parts
 }
+// Keep each addition separate so splitting never moves an earlier section boundary.
+function splitBook(text,cuts=[]){
+ const parts=[]
+ let start=0,offset=0
+ for(const end of [...cuts,text.length]){
+  for(const part of splitText(text.slice(start,end))){
+   parts.push({text:part.text,first:offset+part.first,last:offset+part.last})
+  }
+  offset=parts.at(-1)?.last||0
+  start=end
+ }
+ return parts
+}
+function appendedText(original,updated){
+ const normalized=original.replace(/\r\n?/g,'\n')
+ const full=updated.replace(/\r\n?/g,'\n')
+ const prefix=full.startsWith(normalized)?normalized:normalized.trimEnd()
+ if(!full.startsWith(prefix))return null
+ const tail=full.slice(prefix.length)
+ if(/^[a-z0-9'’]/i.test(tail)&&/[a-z0-9]$/i.test(prefix))return null
+ return tail
+}
+function appendSections(text){
+ if(!/[a-z0-9]/i.test(text)){
+  $('status').textContent='Add some English words before saving.'
+  return
+ }
+ const start=book.parts.length
+ const unfinished=book.parts.findIndex((_,i)=>book.scores[i]==null)
+ const cuts=[...book.cuts,book.text.length]
+ useText(book.text+text,{...book,cuts,section:unfinished<0?start:unfinished})
+ const added=book.parts.length-start
+ $('status').textContent='Added '+added+' section'+(added===1?'':'s')+'.'
+}
 function saveBook(){
  if(!book)return
  try{
-  localStorage.setItem(draftKey,JSON.stringify({text:book.text,section,scores:book.scores,reports:book.reports,id:book.id}))
+  localStorage.setItem(draftKey,JSON.stringify({text:book.text,cuts:book.cuts,section,scores:book.scores,reports:book.reports,id:book.id}))
   $('storage').textContent=''
  }catch{$('storage').textContent='Browser storage full. Keep this tab open and save a copy of your text.'}
 }
 function useText(text,saved=null){
- const parts=splitText(text)
+ if(!saved&&book?.text===text)saved={...book,section}
+ const cuts=saved?.cuts||[]
+ const parts=splitBook(text,cuts)
  editing=away=false
  if(parts.length>1){
-  if(!saved&&book?.text===text)saved={...book,section}
-  book={text,parts,id:saved?.id||crypto.randomUUID(),scores:saved?.scores||{},reports:saved?.reports||{}}
+  book={text,parts,cuts,id:saved?.id||crypto.randomUUID(),scores:saved?.scores||{},reports:saved?.reports||{}}
   for(const take of historyList){
    if(take.bookId===book.id&&!book.reports[take.part])book.reports[take.part]=sectionSnapshot(take)
   }
@@ -560,6 +596,10 @@ function renderBook(){
  $('parts').hidden=!active
  $('returnBook').hidden=!(book&&away)
  $('apply').hidden=!editing
+ $('appendHint').hidden=editing!=='append'
+ $('apply').textContent=editing==='append'?'Add sections':'Apply script'
+ $('clear').hidden=editing==='append'
+ $('cancelEdit').textContent=editing==='append'?'Cancel':'Cancel edit'
  $('cancelEdit').hidden=!editing||!book
  $('erase').hidden=!historyList.length&&!book
  $('limit').textContent=active?'3 min per section':editing?'Apply to start reading':'Up to 3 minutes'
@@ -599,12 +639,21 @@ function reviewTake(r){
 $('jump').onchange=e=>openPart(Number(e.target.value))
 $('back').onclick=()=>openPart(section-1)
 $('forward').onclick=()=>openPart(section+1)
+$('appendBook').onclick=()=>{editing='append';script.value='';change();script.focus()}
 $('editBook').onclick=()=>{editing=true;script.value=book.text;change();script.focus()}
-$('apply').onclick=()=>{
- if(book&&script.value!==book.text&&Object.keys(book.scores).length&&
-    !confirm('Apply the new text and reset section progress? Earlier reports will stay in history.'))return
- useText(script.value)
+function applyText(text){
+ if(editing==='append')return appendSections('\n\n'+text.trimStart())
+ if(book){
+  const tail=appendedText(book.text,text)
+  if(tail!==null){
+   if(!tail.trim())return openPart(section)
+   if(/[a-z0-9]/i.test(tail))return appendSections(tail)
+  }
+  if(!confirm('This changes existing text. Replace the script and reset section progress? Earlier reports will stay in history.'))return
+ }
+ useText(text)
 }
+$('apply').onclick=()=>applyText(script.value)
 $('cancelEdit').onclick=$('returnBook').onclick=()=>openPart(section)
 $('clear').onclick=()=>{
  if(book&&!away&&!confirm('Clear the full script and its section progress? Individual reports will stay in history.'))return
@@ -612,7 +661,7 @@ $('clear').onclick=()=>{
  script.focus()
 }
 script.oninput=e=>{
- if(editing){$('count').textContent=(key(script.value).split(' ').filter(Boolean).length)+' words · Editing full script';return}
+ if(editing){$('count').textContent=(key(script.value).split(' ').filter(Boolean).length)+(editing==='append'?' new words':' words · Editing full script');return}
  if(away&&book){editing=true;away=false;change();return}
  if(e.inputType==='insertText'&&e.data?.length===1&&splitText(script.value).length>1){
   editing=true;change();return
@@ -626,8 +675,8 @@ $('textFile').onchange=async e=>{
  if(f.size>2000000){$('status').textContent='Choose a plain text file under 2 MB.';return}
  const text=await f.text()
  if(busy)return
- if(book&&book.text!==text&&!confirm('Replace the active script and section progress? Individual reports will stay in history.'))return
- useText(text)
+ if(editing==='append'){script.value=text;script.oninput();return}
+ applyText(text)
 }
 function historyView(){
  $('entries').replaceChildren();$('erase').hidden=!historyList.length&&!book
