@@ -165,12 +165,17 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(Path(__file__).with_name("index.html").read_bytes())
 
     def do_POST(self):
-        if self.path not in ("/grade","/follow","/practice") or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
+        if self.path not in ("/grade","/follow","/practice","/word-activity") or self.headers.get("Host")!=URL[7:] or self.headers.get("Origin")!=URL:
             return self.reply({},403)
         try:
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<12000000:
                 raise ValueError("Recording is too large.")
+            if self.path == "/word-activity":
+                if size > 224000 or size % 2:
+                    raise ValueError("Invalid word sample.")
+                samples = np.frombuffer(self.rfile.read(size), dtype="<i2")
+                return self.reply(practice.word_activity(samples.astype(np.float32)/32768))
             script,raw=self.rfile.read(size).split(b"\0",1)
             if self.path == "/follow":
                 if size > 256000:

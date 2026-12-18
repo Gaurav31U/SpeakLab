@@ -30,7 +30,7 @@ The browser stores one active long script, the current section and each section'
 Open a scored take, scroll to **Word review** and select **Practice flagged words**. The queue groups repeated words and puts possible pronunciation mismatches before words that were missed or heard differently. These are suggestions. Names, background noise and recognition mistakes can also trigger flags.
 
 1. Choose a word. Listen at normal or slow speed and hear it in a short excerpt from your script. Playback uses a local English system voice.
-2. Select **Record word** and say it once. A short pause ends the recording automatically. You can also press **Stop & check** immediately. A four-second fallback stops the microphone if the room stays noisy or no speech is detected.
+2. Select **Record word** and say it once. Local speech detection waits for speech followed by a short pause. If there are other voices nearby, select **Stop manually in noisy rooms** before recording, then press **Stop & check** when finished. The browser remembers this choice. Both modes have a four-second microphone limit.
 3. Replay your attempt. The trainer compares recognized sounds with the closest CMUdict variant, highlights a sound to review when possible and suggests a way to practice. Words outside the dictionary support listening and replay only.
 4. Retry and compare the latest and best sound matches. Practice does not change your script score. Scores for short words can vary substantially with a single recognition error.
 

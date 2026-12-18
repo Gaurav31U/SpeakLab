@@ -69,6 +69,17 @@ def compare(variants, heard):
                 focus=focus, tip=tip, phones=best)
 
 
+def word_activity(audio):
+    """Wait for speech followed by a pause. A peak in level alone is insufficient."""
+    if not 0 < len(audio) <= 7*16000:
+        raise ValueError("Invalid word sample length.")
+    spans = get_speech_timestamps(audio, VadOptions(
+        threshold=.5, min_speech_duration_ms=85, min_silence_duration_ms=200,
+        speech_pad_ms=0))
+    finished = bool(spans and len(audio) - spans[-1]["end"] >= 3520)
+    return {"speech": bool(spans), "finished": finished}
+
+
 def practice(word, audio, models, recognize):
     if not re.fullmatch("[a-z]+(?:'[a-z]+)*", word) or len(word)>100:
         raise ValueError("Choose one English word.")

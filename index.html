@@ -142,6 +142,7 @@ header small{margin-left:auto;margin-right:6px}
 <div id="sounds"></div><small id="soundHelp">Sound guide · Bold marks the stressed vowel. Yellow suggests a sound to review.</small>
 <div class="row drillRow"><button id="hearWord">Listen</button><button id="slowWord">Slow</button><button id="hearPhrase">In a phrase</button></div>
 <p id="phrase"></p>
+<label><input id="manualWord" type="checkbox"> Stop manually in noisy rooms</label>
 <button id="wordRecord">Record word</button>
 <audio id="wordPlayer" controls hidden></audio>
 <div class="hint" aria-live="polite"><b id="wordResult"></b><p id="wordTip"></p></div>
@@ -346,6 +347,7 @@ function clearReplay(){
 }
 function setWordBusy(on){
  wordBusy=on
+ $('manualWord').disabled=on
  $('wordPicker').disabled=on
  for(const b of drill.querySelectorAll('button'))b.disabled=on
  $('prevWord').disabled=on||pointer===0
@@ -414,45 +416,51 @@ function hear(text,rate){
 $('hearWord').onclick=()=>hear(queue[pointer].word,1)
 $('slowWord').onclick=()=>hear(queue[pointer].word,.6)
 $('hearPhrase').onclick=()=>hear($('phrase').textContent,.9)
-function watchWordEnd(context,input,m){
- const meter=context.createAnalyser()
- meter.fftSize=1024
- context.createMediaStreamSource(input).connect(meter)
- const frame=new Float32Array(meter.fftSize)
- let loudFrames=0,peak=0,lastSound=0
- const poll=setInterval(()=>{
-  if(m.state!=='recording')return
-  meter.getFloatTimeDomainData(frame)
-  let energy=0
-  for(const sample of frame)energy+=sample*sample
-  const rms=Math.sqrt(energy/frame.length)
-  const now=performance.now()
-  if(rms>=Math.max(.005,peak*.055)){
-   lastSound=now
-   if(++loudFrames>=2)peak=Math.max(peak,rms)
-  }else if(loudFrames>=2){
-   if(now-lastSound>=220)m.stop()
-  }else loudFrames=0
- },20)
- // Bound microphone use if silence detection fails or noise never subsides.
- const fallback=setTimeout(()=>{if(m.state==='recording')m.stop()},4000)
- return ()=>{clearInterval(poll);clearTimeout(fallback);context.close()}
+async function watchWordEnd(context,input,m){
+ const url=URL.createObjectURL(new Blob([processorCode],{type:'text/javascript'}))
+ try{await context.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+ const source=context.createMediaStreamSource(input)
+ const node=new AudioWorkletNode(context,'cue-audio',{processorOptions:{samples:1536}})
+ const chunks=[]
+ let checking=false,disabled=false
+ node.port.onmessage=async e=>{
+  if(disabled||m.state!=='recording')return
+  chunks.push(e.data)
+  if(checking||chunks.length<3)return
+  checking=true
+  try{
+   const response=await fetch('/word-activity',{method:'POST',body:new Blob(chunks)})
+   if(!response.ok)throw Error()
+   const activity=await response.json()
+   if(disabled||m.state!=='recording')return
+   if(activity.finished)m.stop()
+   else if(activity.speech)$('wordResult').textContent='Speech detected. Pause to check.'
+   else if(chunks.length>=13)$('wordResult').textContent='Still listening. Say “'+queue[pointer].word+'” once.'
+  }catch{
+   disabled=true
+   if(m.state==='recording')$('wordResult').textContent='Press Stop & check when you finish.'
+  }finally{checking=false}
+ }
+ source.connect(node);node.connect(context.destination)
+ return ()=>{disabled=true;source.disconnect();node.port.close();node.disconnect()}
 }
+$('manualWord').checked=localStorage.getItem('speaklab-word-manual')==='true'
+$('manualWord').onchange=()=>localStorage.setItem('speaklab-word-manual',$('manualWord').checked)
 wordButton.onclick=async()=>{
  if(wordMic?.state==='recording'){wordButton.disabled=true;wordMic.stop();return}
  if(wordBusy)return
  synth?.cancel();clearReplay();setWordBusy(true)
  $('wordResult').textContent='Waiting for microphone…';$('wordTip').textContent=''
- let input,context,stopWatching
+ let input,context,stopWatching,limit
+ const manual=$('manualWord').checked
  try{
-  context=new AudioContext()
-  await context.resume()
+  if(!manual){context=new AudioContext();await context.resume()}
   input=await media.getUserMedia({audio:mic.value?{deviceId:{exact:mic.value}}:true})
   const chunks=[],m=new MediaRecorder(input)
   wordMic=m
   m.ondataavailable=e=>chunks.push(e.data)
   m.onstop=async()=>{
-   stopWatching?.();input.getTracks().forEach(t=>t.stop());wordMic=null
+   clearTimeout(limit);stopWatching?.();context?.close();input.getTracks().forEach(t=>t.stop());wordMic=null
    wordButton.disabled=true;wordButton.textContent='Try again'
    $('wordResult').textContent='Checking your sounds…'
    try{
@@ -463,11 +471,14 @@ wordButton.onclick=async()=>{
    }catch(e){$('wordResult').textContent='No new score';$('wordTip').textContent=e.message}
    finally{setWordBusy(false)}
   }
-  stopWatching=watchWordEnd(context,input,m)
+  if(!manual){
+   try{stopWatching=await watchWordEnd(context,input,m)}catch{context?.close();context=null}
+  }
   m.start();wordButton.disabled=false;wordButton.textContent='Stop & check'
-  $('wordResult').textContent='Say “'+queue[pointer].word+'” once. I’ll check it when you pause.'
+  limit=setTimeout(()=>{if(m.state==='recording')m.stop()},4000)
+  $('wordResult').textContent='Say “'+queue[pointer].word+'” once. '+(stopWatching?'Pause to check.':'Press Stop & check when done.')
  }catch{
-  if(stopWatching)stopWatching();else context?.close()
+  clearTimeout(limit);stopWatching?.();context?.close()
   input?.getTracks().forEach(t=>t.stop());setWordBusy(false);wordMic=null
   $('wordResult').textContent='Microphone unavailable. Check access and try again.'
  }
@@ -725,7 +736,7 @@ function lock(on){busy=on;mic.disabled=on;script.readOnly=on||!!inBook();$('jump
 // Downsample microphone input to 16 kHz mono. Output stays silent.
 const processorCode=`
 class CueAudio extends AudioWorkletProcessor {
- constructor(){super();this.buf=new Int16Array(2560);this.index=this.phase=this.sum=this.n=0}
+ constructor(options){super();this.buf=new Int16Array(options?.processorOptions?.samples||2560);this.index=this.phase=this.sum=this.n=0}
  process(inputs){
   const channel=inputs[0]?.[0]
   if(!channel)return true

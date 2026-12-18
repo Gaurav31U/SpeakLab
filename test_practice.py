@@ -1,9 +1,25 @@
 import unittest
 import numpy as np
-from practice import compare, practice
+from practice import compare, practice, word_activity
+from unittest.mock import patch
 
 
 class WordPracticeTests(unittest.TestCase):
+    def test_noise_burst_does_not_stop_recording(self):
+        audio = np.zeros(24000, dtype=np.float32)
+        audio[3200:5500] = np.random.default_rng(1).normal(0, .09, 2300)
+        self.assertFalse(word_activity(audio)["finished"])
+        with self.assertRaisesRegex(ValueError, "hear a word"):
+            practice("a", audio, lambda: (None, None, {"a": [["AH0"]]}), None)
+
+    @patch("practice.get_speech_timestamps")
+    def test_pause_after_speech_only(self, detect):
+        detect.return_value = [{"start": 512, "end": 4096}]
+        self.assertFalse(word_activity(np.zeros(6000))["finished"])
+        self.assertTrue(word_activity(np.zeros(8000))["finished"])
+        detect.return_value.append({"start": 7900, "end": 9500})
+        self.assertFalse(word_activity(np.zeros(9600))["finished"])
+
     def test_alternative_pronunciations(self):
         result = compare([["R", "IY1", "D"], ["R", "EH1", "D"]], ["R", "EH", "D"])
         self.assertEqual(result["score"], 100)
