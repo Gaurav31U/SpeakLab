@@ -73,7 +73,7 @@ def practice(word, audio, models, recognize):
     if not re.fullmatch("[a-z]+(?:'[a-z]+)*", word) or len(word)>100:
         raise ValueError("Choose one English word.")
     if len(audio)>7*16000 or not np.isfinite(audio).all() or np.any(np.abs(audio)>2):
-        raise ValueError("Record a single word for up to six seconds.")
+        raise ValueError("Try recording just one word.")
     _, model, lex = models()
     variants = lex.get(word)
     if not variants:
